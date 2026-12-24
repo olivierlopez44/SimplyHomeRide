@@ -6,10 +6,10 @@
 
 **L'essentiel du home trainer : des séances en ERG, sans décor.**
 
-[![CI](https://github.com/olivierlopez44/SimplyHomeRide-/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/olivierlopez44/SimplyHomeRide-/actions/workflows/ci.yml)
+[![CI](https://github.com/olivierlopez44/SimplyHomeRide/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/olivierlopez44/SimplyHomeRide/actions/workflows/ci.yml)
 ![Windows](https://img.shields.io/badge/Windows-informational)
 
-[Télécharger](https://github.com/olivierlopez44/SimplyHomeRide-/releases) · [Guide complet](docs/guide.md) · [Développement](docs/developpement.md)
+[Télécharger](https://github.com/olivierlopez44/SimplyHomeRide/releases) · [Guide complet](docs/guide.md) · [Développement](docs/developpement.md)
 
 <img src="docs/captures/seance.png" alt="Séance en cours : puissance, temps restant, cardio, cadence et profil de la séance">
 
@@ -40,8 +40,8 @@
 Windows, avec [Rust](https://rustup.rs) stable :
 
 ```sh
-git clone https://github.com/olivierlopez44/SimplyHomeRide-.git
-cd SimplyHomeRide-
+git clone https://github.com/olivierlopez44/SimplyHomeRide.git
+cd SimplyHomeRide
 cargo run --release
 ```
 

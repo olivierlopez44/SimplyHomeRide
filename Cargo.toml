@@ -3,7 +3,7 @@ name = "simplyhomeride"
 version = "0.2.0"
 edition = "2021"
 description = "Séances de home trainer en ERG, sans décor"
-repository = "https://github.com/olivierlopez44/SimplyHomeRide-"
+repository = "https://github.com/olivierlopez44/SimplyHomeRide"
 
 # Installeur Windows, pour l'utilisateur courant, sans droits admin :
 # `cargo packager --release --formats nsis` (voir docs/developpement.md).
