@@ -1,0 +1,16 @@
+{
+  "nom": "30/30 deux séries",
+  "description": "Deux séries de dix 30/30.",
+  "blocs": [
+    { "type": "rampe", "duree": "12:00", "de": 45, "a": 80 },
+    { "type": "bloc",  "duree": "2:00", "puissance": 55 },
+    { "type": "repeter", "fois": 2, "blocs": [
+      { "type": "repeter", "fois": 10, "blocs": [
+        { "type": "bloc", "duree": 30, "puissance": 120, "cadence": 100 },
+        { "type": "bloc", "duree": 30, "puissance": 50 }
+      ] },
+      { "type": "bloc", "duree": "5:00", "puissance": 55 }
+    ] },
+    { "type": "rampe", "duree": "6:00", "de": 60, "a": 40 }
+  ]
+}

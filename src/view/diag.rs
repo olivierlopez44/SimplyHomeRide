@@ -1,0 +1,117 @@
+//! Écran de diagnostic des capteurs.
+use super::*;
+use iced::widget::column;
+use crate::diag::{Diag, Radio};
+use crate::proto::BikeData;
+
+impl App {
+    pub fn diagnostic<'a>(&'a self, d: &'a Diag) -> Element<'a, Msg> {
+        let line = |name: String, kind: &'a str, info: String, v: BikeData, c: Color| {
+            let v = values(&v);
+            column![text(name).font(MEDIUM).size(17).color(c), text(kind).size(15).color(c)]
+                .push((!v.is_empty()).then(|| text(v).font(BOLD).size(22).color(CADENCE)))
+                .push((!info.is_empty()).then(|| text(info).size(14).color(DIM)))
+                .spacing(3)
+        };
+        let block = |radio: Radio, title: &'static str, empty: &'static str| {
+            let (state, col) = match &d.states[radio as usize] {
+                None => ("Démarrage…", DIM),
+                Some(Ok(())) => ("À l’écoute", OK),
+                Some(Err(e)) => (e.as_str(), POWER),
+            };
+            let mut list = Column::new().spacing(14);
+            let mut any = false;
+            // Un appareil connecté n'émet plus d'annonce : sans cela il manquerait à la liste.
+            let saved = self.set.devices();
+            let ours = ble::ROLES.into_iter().filter(|r| {
+                radio == Radio::Ble && !self.demo && self.links[*r as usize] == Link::Connected
+            });
+            let ours: Vec<_> = ours.filter_map(|r| saved[r as usize].clone().map(|s| (r, s))).collect();
+            for (r, s) in &ours {
+                any = true;
+                let kind = match r {
+                    Role::Trainer => "Home trainer",
+                    Role::Heart => "Cardio",
+                    Role::Meter => "Puissance",
+                };
+                let x = &self.sensors;
+                let v = match r {
+                    Role::Trainer => BikeData { power: x.power.get(), cadence: x.cadence.get(), speed: x.speed.get(), hr: x.trainer_hr.get() },
+                    Role::Heart => BikeData { hr: x.strap.get(), ..Default::default() },
+                    Role::Meter => BikeData { power: x.meter.get(), ..Default::default() },
+                };
+                list = list.push(line(s.name.clone(), kind, "relié à SimplyHomeRide".into(), v, OK));
+            }
+            for e in d.seen.iter().filter(|e| e.seen.radio == radio && !ours.iter().any(|o| o.1.id == e.seen.id)) {
+                any = true;
+                let (s, v) = (&e.seen, e.values());
+                let age = s.at.elapsed().as_secs();
+                let waiting = e.reading() && values(&v).is_empty();
+                let (info, col) = match &e.error {
+                    Some(why) => (why.clone(), INK),
+                    None if waiting => ("Lecture en cours, en attente d’une mesure…".into(), INK),
+                    None if age < 10 => (s.info.clone(), INK),
+                    None => (format!("vu il y a {age} s"), DIM),
+                };
+                let mut l = line(s.name.clone(), &s.kind, info, v, col);
+                // L'ANT+ diffuse ses valeurs à tous : rien à demander.
+                if radio != Radio::Ant {
+                    let what = if e.reading() { "Arrêter" } else { "Voir les valeurs" };
+                    l = l.push(small(what, Msg::Read(radio, s.id.clone())));
+                }
+                list = list.push(l);
+            }
+            if !any {
+                list = list.push(text(empty).size(15).color(DIM));
+            }
+            container(
+                column![text(title).font(BOLD).size(20), text(state).size(15).color(col), scrollable(list.width(Length::Fill)).height(Length::Fill)]
+                    .spacing(12),
+            )
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .padding(18)
+            .style(panel)
+        };
+        container(
+            column![
+                row![
+                    text("Diagnostic des capteurs").font(BOLD).size(28).width(Length::Fill),
+                    small("Retour", Msg::Diag),
+                ]
+                .align_y(Alignment::Center),
+                text("Appareils de sport à portée. Donne un coup de pédale et mets la ceinture pour les réveiller. « Voir les valeurs » s’y connecte le temps de la lecture.").size(16).color(DIM),
+                row![
+                    block(
+                        Radio::Ble,
+                        "Bluetooth",
+                        "Rien pour l’instant. Un appareil déjà relié à une autre appli, une montre ou un compteur reste invisible."
+                    ),
+                    block(
+                        Radio::Net,
+                        "Wi-Fi",
+                        "Aucun home trainer Wi-Fi (Direct Connect). Il doit être sur le même réseau que ce PC."
+                    ),
+                    block(Radio::Ant, "ANT+", "Aucun capteur ANT+ reçu. Il faut une clé USB ANT+ à moins de 2 m du vélo."),
+                ]
+                .spacing(18),
+            ]
+            .spacing(16),
+        )
+        .padding(26)
+        .into()
+    }
+}
+
+fn values(v: &BikeData) -> String {
+    [
+        v.power.map(|x| format!("{x:.0} W")),
+        v.hr.map(|x| format!("{x:.0} bpm")),
+        v.cadence.map(|x| format!("{x:.0} tr/min")),
+        v.speed.map(|x| format!("{x:.1} km/h").replace('.', ",")),
+    ]
+    .into_iter()
+    .flatten()
+    .collect::<Vec<_>>()
+    .join(" · ")
+}

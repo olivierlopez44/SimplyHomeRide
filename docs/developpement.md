@@ -1,0 +1,44 @@
+# Développement
+
+Pour l'utilisation, voir le [guide](guide.md).
+
+## Code
+
+| Fichier | Rôle |
+|---|---|
+| `src/main.rs` | lancement de la fenêtre |
+| `src/app.rs` | état de l'application et réaction aux messages |
+| `src/view/` | un module par écran : accueil, séance, bilan, diagnostic |
+| `src/style.rs` | couleurs, polices, boutons |
+| `src/charts.rs` | profil de séance et courbes |
+| `src/session.rs` | déroulé, pauses, consigne, bilan, export TCX |
+| `src/workout.rs` | lecture des séances JSON et `.zwo` |
+| `src/ble.rs` | connexion et reconnexion des capteurs, simulateur |
+| `src/proto.rs` | trames Bluetooth, sans E/S |
+| `src/diag.rs` | diagnostic Bluetooth, Wi-Fi (mDNS) et ANT+ (clé USB) |
+| `src/store.rs` | dossiers et réglages |
+| `seances/` | exemples intégrés au programme |
+
+La consigne ERG part de `Session::target`, qui ignore le capteur de puissance (`Live::meter`) : un test le vérifie.
+
+## Tests
+
+```sh
+cargo test
+cargo test -- --ignored --nocapture ecoute    # écoute réelle de 20 s, liste les appareils à portée
+```
+
+`SIMPLYHOMERIDE_VITESSE=40 cargo run -- --demo` déroule une séance simulée 40 fois plus vite.
+
+## Installeur
+
+```sh
+cargo install cargo-packager --locked
+cargo packager --release --formats nsis    # target/packager/*-setup.exe
+```
+
+L'installeur est pour l'utilisateur courant, sans droits admin. L'icône vient de `assets/icon.ico`, intégrée par `build.rs`.
+
+## Intégration continue
+
+`.github/workflows/ci.yml` teste et construit l'installeur à chaque push sur `main`. Pousser un tag `v…` crée en plus une Release GitHub ; mettre d'abord à jour `version` dans `Cargo.toml`.

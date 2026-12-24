@@ -1,0 +1,52 @@
+# Tests, puis exécutable et installeur Windows. Sur un tag v*, une Release GitHub
+# est créée avec les deux.
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+# Lecture seule par défaut ; seul le job « release » peut écrire.
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --locked
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-packager
+      - run: cargo packager --release --formats nsis
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SimplyHomeRide-windows
+          path: |
+            target/release/simplyhomeride.exe
+            target/packager/*-setup.exe
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: windows
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+      - run: |
+          mv SimplyHomeRide-windows/release/simplyhomeride.exe simplyhomeride-${GITHUB_REF_NAME}-windows-portable.exe
+          mv SimplyHomeRide-windows/packager/*-setup.exe .
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            simplyhomeride-*-windows-portable.exe
+            *-setup.exe

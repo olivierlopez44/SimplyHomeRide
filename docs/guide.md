@@ -1,0 +1,83 @@
+# Guide
+
+## Première utilisation
+
+1. Ferme MyWhoosh, My E-Training et toute autre appli reliée au home trainer ou à la ceinture.
+2. Lance `simplyhomeride.exe`, donne un coup de pédale, mets la ceinture.
+3. Dans « Capteurs », clique sur ton home trainer puis sur ta ceinture. Ils sont mémorisés.
+4. Règle ta FTP, choisis une séance, « Démarrer », puis pédale : le chrono part tout seul.
+
+« Mode démo » simule un home trainer, un cardio et un capteur de puissance.
+
+## Raccourcis
+
+| Touche | Effet |
+|---|---|
+| Espace | pause / reprise |
+| M | mode mini, toujours au premier plan (la fenêtre se déplace à la souris) |
+| F11 / Échap | plein écran / retour |
+| ↑ ↓ | intensité ±2 % |
+| ← → | bloc précédent / suivant |
+
+## Comportement
+
+- Arrêt du pédalage pendant 3 s : pause automatique. Tu repars en pédalant.
+- Cadence sous 50 pendant 4 s : la résistance est divisée par deux jusqu'à ce que tu repasses 65.
+- Capteur perdu : reconnexion en continu, sans toucher à l'autre capteur.
+- Activité enregistrée toutes les minutes en `.tcx` (Garmin Connect, Strava).
+
+Tout est dans `Documents\SimplyHomeRide` : `seances`, `activites`, `reglages.json`. Le dossier `Documents\Moulinette` des premières versions est repris au premier lancement.
+
+## Deuxième source de puissance
+
+Dans « Capteurs », choisis ton capteur de puissance Bluetooth (pédales, manivelle, moyeu). Il est facultatif.
+
+- À côté de la grande puissance du home trainer : celle du capteur, en violet, avec l'écart en %.
+- Les deux courbes sont superposées sur le profil de la séance et sur les cinq dernières minutes : home trainer en blanc (jaune en bas), capteur en violet.
+- Le bilan montre aussi les deux courbes, et donne les deux moyennes, sur les secondes où les deux ont mesuré.
+- **Le home trainer reste la seule référence** pour l'ERG, la pause automatique, la charge (TSS) et le fichier `.tcx`. Perdre le capteur ne change rien à la séance.
+
+Un capteur uniquement ANT+ apparaît dans le diagnostic, mais ne peut pas servir de source.
+
+## Diagnostic
+
+Bouton « Diagnostic » de l'accueil. L'écran n'affiche que les appareils de sport.
+
+Pour lire les valeurs en direct (puissance, cardio, cadence, vitesse) :
+
+- **capteurs déjà choisis dans SimplyHomeRide** et **ANT+** : elles s'affichent toutes seules ;
+- **autres appareils Bluetooth ou Wi-Fi** : clique sur « Voir les valeurs ». SimplyHomeRide s'y connecte, puis les libère avec « Arrêter » ou en quittant l'écran.
+
+La vitesse d'un capteur de roue suppose un pneu de 700 × 25.
+
+| Colonne | Ce qui est détecté | Si la liste reste vide |
+|---|---|---|
+| Bluetooth | home trainer, cardio, puissance, vitesse / cadence, course à pied, avec la force du signal | L'appareil dort, ou il est déjà relié à une autre appli, une montre ou un compteur : il devient alors invisible |
+| Wi-Fi | home trainers « Direct Connect » (Wahoo et compatibles), avec leur adresse IP | Le home trainer n'est pas sur le même réseau que le PC |
+| ANT+ | tous les capteurs ANT+, avec leur numéro | Il faut une clé USB ANT+ (Garmin / Dynastream ANTUSB2 ou ANTUSB-m), libre : ferme Zwift et Garmin Express |
+
+Un appareil grisé n'a pas été reçu depuis plus de 10 secondes. En séance, SimplyHomeRide n'utilise que le Bluetooth : le Wi-Fi et l'ANT+ servent seulement au diagnostic.
+
+## Format des séances
+
+Fichiers `.zwo` (Zwift) ou `.json` :
+
+```json
+{
+  "nom": "Seuil 2 × 15",
+  "description": "Facultatif",
+  "blocs": [
+    { "type": "rampe", "duree": "10:00", "de": 45, "a": 75 },
+    { "type": "repeter", "fois": 2, "blocs": [
+      { "type": "bloc", "duree": "15:00", "puissance": 98, "cadence": 90, "texte": "Reste souple" },
+      { "type": "bloc", "duree": "5:00", "puissance": 55 }
+    ] },
+    { "type": "bloc", "duree": 60, "puissance": 280, "unite": "watts" },
+    { "type": "libre", "duree": "5:00" }
+  ]
+}
+```
+
+- `duree` : secondes, `"mm:ss"` ou `"h:mm:ss"`.
+- `puissance`, `de`, `a` : % de FTP, ou watts avec `"unite": "watts"`.
+- `libre` : pas de cible, le home trainer passe en pente 0 %.
