@@ -43,7 +43,7 @@ pub fn fact<'a>(t: &'a str, v: String) -> Element<'a, Msg> {
     column![text(t).size(15).color(DIM), text(v).font(MEDIUM).size(23)].spacing(2).into()
 }
 
-pub fn small<'a>(t: &'a str, m: Msg) -> button::Button<'a, Msg> {
+pub fn small<'a>(t: impl text::IntoFragment<'a>, m: Msg) -> button::Button<'a, Msg> {
     button(text(t).size(15).wrapping(text::Wrapping::None)).padding([7, 13]).on_press(m).style(|_, s| button::Style {
         background: Some(Background::Color(if s == button::Status::Hovered { rgb(0x33404B) } else { rgb(0x252F38) })),
         text_color: INK,

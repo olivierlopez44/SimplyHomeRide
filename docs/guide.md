@@ -4,7 +4,7 @@
 
 1. Ferme MyWhoosh, My E-Training et toute autre appli reliée au home trainer ou à la ceinture.
 2. Lance `simplyhomeride.exe`, donne un coup de pédale, mets la ceinture.
-3. Dans « Capteurs », clique sur ton home trainer puis sur ta ceinture. Ils sont mémorisés.
+3. Dans « Capteurs », clique sur ton home trainer puis sur ta ceinture. Ils sont mémorisés. Un home trainer Wi-Fi « Direct Connect » est proposé deux fois, « (Bluetooth) » et « (Wi-Fi) » : prends l'un ou l'autre. « Changer » permet de revenir sur ce choix.
 4. Règle ta FTP, choisis une séance, « Démarrer », puis pédale : le chrono part tout seul.
 
 « Mode démo » simule un home trainer, un cardio et un capteur de puissance.
@@ -26,7 +26,7 @@
 - Capteur perdu : reconnexion en continu, sans toucher à l'autre capteur.
 - Activité enregistrée toutes les minutes en `.tcx` (Garmin Connect, Strava).
 
-Tout est dans `Documents\SimplyHomeRide` : `seances`, `activites`, `reglages.json`. Le dossier `Documents\Moulinette` des premières versions est repris au premier lancement.
+Tout est dans `Documents\SimplyHomeRide` : `seances`, `activites`, `reglages.json`. « Changer de dossier » lit les séances dans un autre dossier, sans les copier ; « Importer » copie alors dans celui-ci. Le dossier `Documents\Moulinette` des premières versions est repris au premier lancement.
 
 ## Deuxième source de puissance
 
@@ -37,7 +37,14 @@ Dans « Capteurs », choisis ton capteur de puissance Bluetooth (pédales, maniv
 - Le bilan montre aussi les deux courbes, et donne les deux moyennes, sur les secondes où les deux ont mesuré.
 - **Le home trainer reste la seule référence** pour l'ERG, la pause automatique, la charge (TSS) et le fichier `.tcx`. Perdre le capteur ne change rien à la séance.
 
-Un capteur uniquement ANT+ apparaît dans le diagnostic, mais ne peut pas servir de source.
+Un capteur uniquement ANT+ apparaît dans le diagnostic, mais ne peut pas servir de source principale.
+
+## Liaisons de secours
+
+L'accueil indique « En secours : … » sous chaque capteur.
+
+- **Ceinture et capteur de puissance** : avec une clé ANT+, SimplyHomeRide les écoute aussi en ANT+, qui prend le relais après 3 s de silence en Bluetooth. Ils sont reconnus au numéro inscrit dans leur nom (`HRMPro+:728517`).
+- **Home trainer** : s'il existe en Wi-Fi et en Bluetooth, la liaison que tu n'as pas choisie sert de secours. Elle est essayée après 12 s sans Wi-Fi, ou 30 s sans Bluetooth. En attendant, l'ANT+ fournit la puissance et la cadence, mais ne change pas la résistance.
 
 ## Diagnostic
 
@@ -54,9 +61,9 @@ La vitesse d'un capteur de roue suppose un pneu de 700 × 25.
 |---|---|---|
 | Bluetooth | home trainer, cardio, puissance, vitesse / cadence, course à pied, avec la force du signal | L'appareil dort, ou il est déjà relié à une autre appli, une montre ou un compteur : il devient alors invisible |
 | Wi-Fi | home trainers « Direct Connect » (Wahoo et compatibles), avec leur adresse IP | Le home trainer n'est pas sur le même réseau que le PC |
-| ANT+ | tous les capteurs ANT+, avec leur numéro | Il faut une clé USB ANT+ (Garmin / Dynastream ANTUSB2 ou ANTUSB-m), libre : ferme Zwift et Garmin Express |
+| ANT+ | tous les capteurs ANT+, avec leur numéro | Il faut une clé USB ANT+ (Garmin / Dynastream ANTUSB2 ou ANTUSB-m), libre : ferme Zwift, MyWhoosh et Garmin Express |
 
-Un appareil grisé n'a pas été reçu depuis plus de 10 secondes. En séance, SimplyHomeRide n'utilise que le Bluetooth : le Wi-Fi et l'ANT+ servent seulement au diagnostic.
+Un appareil grisé n'a pas été reçu depuis plus de 10 secondes. En séance, SimplyHomeRide utilise le Bluetooth, et le Wi-Fi pour le home trainer si tu l'as choisi ainsi. L'ANT+ sert de secours.
 
 ## Format des séances
 

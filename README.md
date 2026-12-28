@@ -17,7 +17,7 @@
 
 ## Fonctions
 
-- **Pilotage ERG** des home trainers Bluetooth FTMS, avec départ et pause automatiques.
+- **Pilotage ERG** des home trainers FTMS, en Bluetooth ou en Wi-Fi (Direct Connect), avec départ et pause automatiques.
 - **Protection anti-blocage** : la résistance s'allège quand la cadence s'effondre.
 - **Deuxième source de puissance** : un capteur (pédales, manivelle…) s'affiche à côté du home trainer, avec l'écart et les deux courbes sur le même graphique. L'ERG reste toujours réglé sur le home trainer.
 - **Diagnostic des capteurs** : les appareils de sport à portée en Bluetooth, Wi-Fi et ANT+, avec leurs valeurs en direct.

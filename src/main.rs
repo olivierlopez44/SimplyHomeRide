@@ -3,11 +3,14 @@ mod app;
 mod ble;
 mod charts;
 mod diag;
+#[cfg(windows)]
+mod libusb0;
 mod proto;
 mod session;
 mod store;
 mod style;
 mod view;
+mod wifi;
 mod workout;
 
 use app::App;

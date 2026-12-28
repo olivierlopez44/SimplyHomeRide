@@ -45,7 +45,13 @@ impl App {
         let left = column![
             text("Séances").font(BOLD).size(22),
             scrollable(container(items).padding(iced::Padding::ZERO.right(12))).height(Length::Fill),
-            row![small("Importer", Msg::Import), small("Dossier", Msg::OpenFolder), small("Relire", Msg::Reload)].spacing(6),
+            column![
+                text(self.set.folder().display().to_string()).size(13).color(DIM).wrapping(text::Wrapping::Glyph),
+                row![small("Importer", Msg::Import), small("Changer de dossier", Msg::ChangeFolder), small("Relire", Msg::Reload)]
+                    .spacing(6),
+                small("Dossier de l'appli", Msg::OpenFolder),
+            ]
+            .spacing(6),
         ]
         .spacing(14)
         .width(320);
@@ -142,12 +148,14 @@ impl App {
     pub fn sensor(&self, r: Role, title: &'static str) -> Element<'_, Msg> {
         let link = &self.links[r as usize];
         let (saved, value, unit, hint) = match r {
-            Role::Trainer => (&self.set.trainer, &self.sensors.power, "W", "Donne un coup de pédale pour le réveiller."),
-            Role::Heart => (&self.set.heart, &self.sensors.strap, "bpm", "Mets la ceinture, électrodes humides."),
-            Role::Meter => (&self.set.meter, &self.sensors.meter, "W", "Facultatif, pour comparer. Fais tourner les manivelles."),
+            Role::Trainer => (self.trainer(), &self.sensors.power, "W", "Donne un coup de pédale pour le réveiller."),
+            Role::Heart => (self.set.heart.as_ref(), &self.sensors.strap, "bpm", "Mets la ceinture, électrodes humides."),
+            Role::Meter => (self.set.meter.as_ref(), &self.sensors.meter, "W", "Facultatif, pour comparer. Fais tourner les manivelles."),
         };
+        let ant = self.backup(r).is_some();
         let (state, col) = match link {
             Link::Connected => ("Connecté", OK),
+            _ if ant && r != Role::Trainer => ("ANT+", OK),
             Link::Connecting => ("Connexion…", POWER),
             Link::Searching => ("Recherche…", POWER),
             Link::None => ("Non choisi", DIM),
@@ -163,19 +171,34 @@ impl App {
         }
         if let Some(d) = saved {
             let v = value.get().map(|v| format!("{v:.0} {unit}"));
-            c = c.push(row![text(&d.name).size(15).color(DIM).width(Length::Fill), text(v.unwrap_or_default()).size(15)]);
+            c = c.push(row![text(label(r, d)).size(15).color(DIM).width(Length::Fill), text(v.unwrap_or_default()).size(15)]);
+            let other = if self.spare { &self.set.trainer } else { &self.set.secours };
+            let other = other.as_ref().filter(|_| r == Role::Trainer).map(|d| if d.wifi() { "Wi-Fi" } else { "Bluetooth" });
+            let spares: Vec<_> = other.into_iter().chain((ant && state != "ANT+").then_some("ANT+")).collect();
+            if !spares.is_empty() {
+                c = c.push(text(format!("En secours : {}", spares.join(", "))).size(14).color(DIM));
+            }
             c = c.push(small("Changer", Msg::Sensor(r, None)));
         } else {
             let mut any = false;
             for (_, d) in self.found.iter().filter(|f| f.0 == r) {
                 any = true;
-                c = c.push(small(&d.name, Msg::Sensor(r, Some(d.clone()))));
+                c = c.push(small(label(r, d), Msg::Sensor(r, Some(d.clone()))));
             }
             if !any {
                 c = c.push(text(hint).size(15).color(DIM));
             }
         }
         c.into()
+    }
+}
+
+/// Un home trainer peut être proposé deux fois : on précise par où il passe.
+fn label(r: Role, d: &ble::Device) -> String {
+    match r {
+        Role::Trainer if d.wifi() => format!("{} (Wi-Fi)", d.name),
+        Role::Trainer => format!("{} (Bluetooth)", d.name),
+        _ => d.name.clone(),
     }
 }
 

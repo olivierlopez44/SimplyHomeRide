@@ -11,11 +11,15 @@ pub struct Settings {
     pub trainer: Option<Device>,
     pub heart: Option<Device>,
     pub meter: Option<Device>,
+    /// Même home trainer par l'autre liaison (Wi-Fi ou Bluetooth), si la première tombe.
+    pub secours: Option<Device>,
+    /// Dossier des séances choisi ; sinon celui de l'appli.
+    pub seances: Option<PathBuf>,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { ftp: 250.0, trainer: None, heart: None, meter: None }
+        Settings { ftp: 250.0, trainer: None, heart: None, meter: None, secours: None, seances: None }
     }
 }
 
@@ -57,6 +61,9 @@ impl Settings {
     pub fn devices(&self) -> [Option<Device>; 3] {
         [self.trainer.clone(), self.heart.clone(), self.meter.clone()]
     }
+    pub fn folder(&self) -> PathBuf {
+        self.seances.clone().unwrap_or_else(|| dir("seances"))
+    }
     pub fn save(&self) {
         if let Ok(s) = serde_json::to_string_pretty(self) {
             let _ = std::fs::write(dir("").join("reglages.json"), s);
@@ -82,8 +89,9 @@ pub fn install_examples() {
     }
 }
 
-pub fn files() -> Vec<PathBuf> {
-    let mut v: Vec<PathBuf> = std::fs::read_dir(dir("seances"))
+/// Les séances du dossier `d`, sans ses sous-dossiers.
+pub fn files(d: &Path) -> Vec<PathBuf> {
+    let mut v: Vec<PathBuf> = std::fs::read_dir(d)
         .into_iter()
         .flatten()
         .flatten()
@@ -97,9 +105,8 @@ pub fn files() -> Vec<PathBuf> {
 }
 
 /// Copie un fichier dans le dossier des séances, sans jamais écraser.
-pub fn import(p: &Path) -> Result<PathBuf, String> {
-    let d = dir("seances");
-    if p.parent() == Some(d.as_path()) {
+pub fn import(p: &Path, d: &Path) -> Result<PathBuf, String> {
+    if p.parent() == Some(d) {
         return Ok(p.into());
     }
     let stem = p.file_stem().unwrap_or_default().to_string_lossy();
@@ -132,6 +139,19 @@ pub fn keep_awake(on: bool) {
 }
 #[cfg(not(windows))]
 pub fn keep_awake(_: bool) {}
+
+/// Le sélecteur de fichiers désactive la fenêtre. S'il ne répond jamais (un logiciel tiers peut
+/// remplacer celui de Windows), l'appli serait bloquée : on la réactive.
+#[cfg(windows)]
+pub fn enable_window(hwnd: u64) {
+    #[link(name = "user32")]
+    extern "system" {
+        fn EnableWindow(hwnd: isize, on: i32) -> i32;
+    }
+    unsafe { EnableWindow(hwnd as isize, 1) };
+}
+#[cfg(not(windows))]
+pub fn enable_window(_: u64) {}
 
 #[cfg(test)]
 mod tests {

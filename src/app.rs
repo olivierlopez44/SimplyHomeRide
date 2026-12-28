@@ -1,7 +1,7 @@
 //! État de l'application et réaction à chaque message.
 use crate::ble::{self, Cmd, Device, Event, Link, Role};
 use crate::diag::{Diag, Radio};
-use crate::proto::Target;
+use crate::proto::{BikeData, Target};
 use crate::session::{Live, Session, State};
 use crate::store::{self, Settings};
 use crate::workout::{self, Workout};
@@ -17,6 +17,10 @@ pub enum Msg {
     Tick,
     Pick(usize),
     Import,
+    /// Fichiers choisis ; vide si annulé.
+    Files(Vec<PathBuf>),
+    ChangeFolder,
+    Folder(Option<PathBuf>),
     OpenFolder,
     Reload,
     Ftp(String),
@@ -90,9 +94,19 @@ pub struct App {
     pub ftp_text: String,
     pub list: Vec<Entry>,
     pub picked: usize,
+    /// Le sélecteur de fichiers est ouvert.
+    importing: bool,
     pub ble: ble::Handle,
     pub demo: bool,
     pub diag: Option<Diag>,
+    /// Clé ANT+ ; fermée quand le diagnostic s'en sert.
+    ant: Option<Diag>,
+    /// Dernière mesure reçue par la liaison principale de chaque capteur.
+    heard: [Option<Instant>; 3],
+    /// Le home trainer passe par `Settings::secours`.
+    pub spare: bool,
+    /// Depuis quand le home trainer n'est plus relié.
+    lost: Instant,
     pub links: [Link; 3],
     pub control: bool,
     pub found: Vec<(Role, Device)>,
@@ -123,11 +137,16 @@ impl App {
         let set = Settings::load();
         let mut app = App {
             ftp_text: format!("{:.0}", set.ftp),
-            list: read_list(),
+            list: read_list(&set),
             picked: 0,
+            importing: false,
             ble: ble::bluetooth(set.devices()),
             demo: false,
             diag: None,
+            ant: None,
+            heard: [None; 3],
+            spare: false,
+            lost: Instant::now(),
             links: links(&set),
             control: false,
             found: vec![],
@@ -160,36 +179,111 @@ impl App {
         }
     }
 
+    /// Le home trainer, par la liaison en cours d'utilisation.
+    pub fn trainer(&self) -> Option<&Device> {
+        if self.spare { self.set.secours.as_ref() } else { self.set.trainer.as_ref() }
+    }
+
+    /// Valeurs reçues en ANT+ pour ce capteur.
+    pub fn backup(&self, r: Role) -> Option<BikeData> {
+        let source = self.diag.as_ref().or(self.ant.as_ref()).filter(|_| !self.demo)?;
+        let s = &self.set;
+        let devices: Vec<_> = match r {
+            Role::Trainer => s.trainer.iter().chain(&s.secours).collect(),
+            Role::Heart => s.heart.iter().collect(),
+            Role::Meter => s.meter.iter().collect(),
+        };
+        source.ant_backup(r, &devices)
+    }
+
+    /// Remplace par l'ANT+ les capteurs muets sur leur liaison principale.
+    fn fill(&mut self) {
+        for r in ble::ROLES {
+            if self.heard[r as usize].is_some_and(|t| t.elapsed() < Duration::from_secs(3)) {
+                continue;
+            }
+            let Some(b) = self.backup(r) else { continue };
+            match r {
+                Role::Trainer => self.bike(b),
+                Role::Heart => b.hr.into_iter().for_each(|h| self.sensors.strap.set(h)),
+                Role::Meter => b.power.into_iter().for_each(|v| self.meter(v)),
+            }
+        }
+    }
+
+    fn bike(&mut self, b: BikeData) {
+        let s = &mut self.sensors;
+        if let Some(v) = b.power {
+            s.power.set(v);
+            s.recent.push(v);
+        }
+        if let Some(v) = b.cadence {
+            s.cadence.set(v)
+        }
+        if let Some(v) = b.speed {
+            s.speed.set(v)
+        }
+        if let Some(v) = b.hr {
+            s.trainer_hr.set(v)
+        }
+    }
+
+    fn meter(&mut self, v: f32) {
+        self.sensors.meter.set(v);
+        self.sensors.meter_recent.push(v);
+    }
+
+    /// Retient l'autre liaison du home trainer choisi, dès qu'elle est connue.
+    fn find_spare(&mut self) {
+        let Some(t) = &self.set.trainer else { return };
+        if self.set.secours.is_none() {
+            self.set.secours = self.found.iter().find(|f| f.0 == Role::Trainer && t.twin(&f.1)).map(|f| f.1.clone());
+            if self.set.secours.is_some() {
+                self.set.save();
+            }
+        }
+    }
+
+    /// Home trainer perdu trop longtemps : on essaie l'autre liaison. Une seule à la fois, car elle pilote.
+    fn switch(&mut self) {
+        if self.links[0] == Link::Connected || self.demo {
+            self.lost = Instant::now();
+            return;
+        }
+        // Le Bluetooth met jusqu'à 27 s à se connecter.
+        let patience = if self.trainer().is_some_and(Device::wifi) { 12 } else { 30 };
+        if self.set.trainer.is_some() && self.set.secours.is_some() && self.lost.elapsed() > Duration::from_secs(patience) {
+            self.spare = !self.spare;
+            self.lost = Instant::now();
+            self.control = false;
+            self.links[0] = Link::Searching;
+            let _ = self.ble.cmd.send(Cmd::Select(Role::Trainer, self.trainer().cloned()));
+        }
+    }
+
     fn poll(&mut self) {
         while let Ok(e) = self.ble.events.try_recv() {
             match e {
                 Event::Found(r, d) => {
-                    self.found.retain(|f| f.1.id != d.id);
-                    self.found.push((r, d));
+                    if !self.found.iter().any(|f| f.1.id == d.id) {
+                        self.found.push((r, d));
+                        self.find_spare();
+                    }
                 }
                 Event::Link(r, l) => self.links[r as usize] = l,
                 Event::Control(c) => self.control = c,
                 Event::Error(e) => self.ble_error = e,
-                Event::Heart(h) => self.sensors.strap.set(h),
+                Event::Heart(h) => {
+                    self.heard[Role::Heart as usize] = Some(Instant::now());
+                    self.sensors.strap.set(h)
+                }
                 Event::Meter(v) => {
-                    self.sensors.meter.set(v);
-                    self.sensors.meter_recent.push(v);
+                    self.heard[Role::Meter as usize] = Some(Instant::now());
+                    self.meter(v);
                 }
                 Event::Bike(b) => {
-                    let s = &mut self.sensors;
-                    if let Some(v) = b.power {
-                        s.power.set(v);
-                        s.recent.push(v);
-                    }
-                    if let Some(v) = b.cadence {
-                        s.cadence.set(v)
-                    }
-                    if let Some(v) = b.speed {
-                        s.speed.set(v)
-                    }
-                    if let Some(v) = b.hr {
-                        s.trainer_hr.set(v)
-                    }
+                    self.heard[Role::Trainer as usize] = Some(Instant::now());
+                    self.bike(b);
                 }
             }
         }
@@ -237,7 +331,11 @@ impl App {
                 self.poll();
                 if let Some(d) = &mut self.diag {
                     d.poll();
+                } else if !self.demo {
+                    self.ant.get_or_insert_with(Diag::ant).poll();
                 }
+                self.fill();
+                self.switch();
                 // Borné : après une mise en veille, on ne rattrape pas le temps perdu.
                 let dt = self.last.elapsed().as_secs_f32().min(2.0) * if self.demo { self.speed } else { 1.0 };
                 self.last = Instant::now();
@@ -261,22 +359,66 @@ impl App {
                 }
                 self.ble.target.send_if_modified(|t| std::mem::replace(t, target) != target);
                 store::keep_awake(self.ride.as_ref().is_some_and(|r| r.state != State::Done));
+                if self.importing {
+                    return with_window(|id| {
+                        window::raw_id::<Msg>(id).then(|h| {
+                            store::enable_window(h);
+                            Task::none()
+                        })
+                    });
+                }
             }
             Msg::Pick(i) => self.picked = i,
             Msg::Reload => {
-                self.list = read_list();
+                self.list = read_list(&self.set);
                 self.picked = self.picked.min(self.list.len().saturating_sub(1));
             }
             Msg::Import => {
-                if let Some(files) = rfd::FileDialog::new()
-                    .add_filter("Séances (JSON, Zwift)", &["json", "zwo"])
-                    .set_title("Importer des séances")
-                    .pick_files()
-                {
+                if std::mem::replace(&mut self.importing, true) {
+                    return Task::none();
+                }
+                // Sans attendre ici, sinon l'interface se fige ; rattaché à la fenêtre, sinon il peut s'ouvrir derrière.
+                return with_window(|id| {
+                    window::run(id, |w| {
+                        rfd::AsyncFileDialog::new()
+                            .add_filter("Séances (JSON, Zwift)", &["json", "zwo"])
+                            .set_title("Importer des séances")
+                            .set_parent(&w)
+                            .pick_files()
+                    })
+                    .then(Task::future)
+                    .map(|f| Msg::Files(f.unwrap_or_default().iter().map(|f| f.path().into()).collect()))
+                });
+            }
+            Msg::ChangeFolder => {
+                if std::mem::replace(&mut self.importing, true) {
+                    return Task::none();
+                }
+                return with_window(|id| {
+                    window::run(id, |w| {
+                        rfd::AsyncFileDialog::new().set_title("Dossier des séances").set_parent(&w).pick_folder()
+                    })
+                    .then(Task::future)
+                    .map(|f| Msg::Folder(f.map(|f| f.path().into())))
+                });
+            }
+            Msg::Folder(d) => {
+                self.importing = false;
+                if d.is_some() {
+                    self.set.seances = d;
+                    self.set.save();
+                    self.notice = None;
+                    self.list = read_list(&self.set);
+                    self.picked = 0;
+                }
+            }
+            Msg::Files(files) => {
+                self.importing = false;
+                if !files.is_empty() {
                     let mut last = None;
                     self.notice = None;
                     for f in files {
-                        match workout::load(&f).and_then(|_| store::import(&f)) {
+                        match workout::load(&f).and_then(|_| store::import(&f, &self.set.folder())) {
                             Ok(p) => last = Some(p),
                             Err(e) => {
                                 self.notice =
@@ -284,7 +426,7 @@ impl App {
                             }
                         }
                     }
-                    self.list = read_list();
+                    self.list = read_list(&self.set);
                     if let Some(i) = last.and_then(|p| self.list.iter().position(|e| e.path == p)) {
                         self.picked = i;
                     }
@@ -299,10 +441,21 @@ impl App {
                 }
             }
             Msg::Sensor(r, d) => {
+                // L'ancien reste proposé : il n'est pas sûr qu'il soit annoncé de nouveau.
+                let spare = if r == Role::Trainer { self.set.secours.take() } else { None };
+                for old in self.set.devices()[r as usize].take().into_iter().chain(spare) {
+                    self.found.retain(|f| f.1.id != old.id);
+                    self.found.push((r, old));
+                }
                 match r {
                     Role::Trainer => self.set.trainer = d.clone(),
                     Role::Heart => self.set.heart = d.clone(),
                     Role::Meter => self.set.meter = d.clone(),
+                }
+                if r == Role::Trainer {
+                    self.spare = false;
+                    self.lost = Instant::now();
+                    self.find_spare();
                 }
                 self.set.save();
                 self.links[r as usize] = if d.is_some() { Link::Searching } else { Link::None };
@@ -314,6 +467,8 @@ impl App {
                 self.sensors = Sensors::default();
                 self.control = false;
                 self.ble_error = None;
+                self.spare = false;
+                self.heard = [None; 3];
                 self.links = links(&self.set);
                 self.ble = if self.demo {
                     ble::demo()
@@ -321,7 +476,10 @@ impl App {
                     ble::bluetooth(self.set.devices())
                 };
             }
-            Msg::Diag => self.diag = if self.diag.is_some() { None } else { Some(Diag::start()) },
+            Msg::Diag => {
+                self.ant = None;
+                self.diag = if self.diag.is_some() { None } else { Some(Diag::start()) };
+            }
             Msg::Read(r, id) => {
                 if let Some(d) = &mut self.diag {
                     d.toggle(r, &id);
@@ -446,6 +604,6 @@ impl App {
     }
 }
 
-fn read_list() -> Vec<Entry> {
-    store::files().into_iter().map(|path| Entry { workout: workout::load(&path), path }).collect()
+fn read_list(set: &Settings) -> Vec<Entry> {
+    store::files(&set.folder()).into_iter().map(|path| Entry { workout: workout::load(&path), path }).collect()
 }

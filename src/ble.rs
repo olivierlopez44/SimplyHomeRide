@@ -1,9 +1,11 @@
 //! Liaison Bluetooth : recherche, connexion et reconnexion permanente de chaque capteur.
 //! Chaque capteur a sa propre tâche : le cardio qui décroche ne gêne pas le home trainer.
+use crate::diag::Tnp;
 use crate::proto::{self, BikeData, Target};
-use btleplug::api::{Central, Characteristic, Manager as _, Peripheral as _, ScanFilter, WriteType};
+use crate::wifi;
+use btleplug::api::{Central, Characteristic, Manager as _, Peripheral as _, ScanFilter, ValueNotification, WriteType};
 use btleplug::platform::{Adapter, Manager, Peripheral};
-use futures::StreamExt;
+use futures::{stream::BoxStream, StreamExt};
 use serde::{Deserialize, Serialize};
 use std::sync::mpsc::Sender;
 use std::time::{Duration, Instant};
@@ -21,8 +23,21 @@ pub enum Role {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Device {
+    /// Adresse Bluetooth, ou `WIFI` suivi du nom sur le réseau.
     pub id: String,
     pub name: String,
+}
+
+pub const WIFI: &str = "wifi:";
+
+impl Device {
+    pub fn wifi(&self) -> bool {
+        self.id.starts_with(WIFI)
+    }
+    /// Le même home trainer par l'autre liaison : `AVANTI` et `ELITE AVANTI 06981 W`.
+    pub fn twin(&self, o: &Device) -> bool {
+        self.wifi() != o.wifi() && (self.name.contains(&o.name) || o.name.contains(&self.name))
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -79,7 +94,7 @@ where
 
 /// Les capteurs voulus, dans l'ordre de `ROLES`.
 pub fn bluetooth(wanted: [Option<Device>; 3]) -> Handle {
-    start(move |e, c, t| manager(e, c, t, wanted))
+    start(move |e, c, t| connect(e, c, t, wanted))
 }
 
 pub fn demo() -> Handle {
@@ -109,6 +124,25 @@ pub fn guess(name: &str, services: &[uuid::Uuid]) -> Option<Role> {
         Some(Role::Meter)
     } else {
         None
+    }
+}
+
+/// Le Wi-Fi a sa propre tâche : une panne de Bluetooth n'y touche pas.
+async fn connect(
+    ev: Sender<Event>,
+    mut cmd: mpsc::UnboundedReceiver<Cmd>,
+    target: watch::Receiver<Target>,
+    wanted: [Option<Device>; 3],
+) {
+    let (tx, rx) = mpsc::unbounded_channel();
+    let (net, chosen) = watch::channel(wanted[Role::Trainer as usize].clone());
+    tokio::spawn(wifi::run(ev.clone(), chosen, target.clone()));
+    tokio::spawn(manager(ev, rx, target, wanted));
+    while let Some(Cmd::Select(r, d)) = cmd.recv().await {
+        if r == Role::Trainer {
+            let _ = net.send(d.clone());
+        }
+        let _ = tx.send(Cmd::Select(r, d));
     }
 }
 
@@ -186,7 +220,7 @@ async fn search(
                 // qui ne le sont pas encore. La recherche est relancée
                 // régulièrement : sous Windows, elle finit parfois par ne plus rien voir.
                 let idle = *target.borrow() == Target::Idle;
-                let missing = (0..tasks.len()).any(|r| tasks[r].is_none() && (idle || wanted[r].is_some()));
+                let missing = (0..tasks.len()).any(|r| tasks[r].is_none() && wanted[r].as_ref().map_or(idle, |w| !w.wifi()));
                 if scanning && (!missing || scan_since.elapsed() > Duration::from_secs(30)) {
                     let _ = adapter.stop_scan().await;
                     scanning = false;
@@ -211,8 +245,19 @@ async fn search(
                     let r = role as usize;
                     let hit = wanted[r].as_ref().is_some_and(|w| w.id == id || w.name == name);
                     if hit && tasks[r].is_none() {
+                        let _ = ev.send(Event::Link(role, Link::Connecting));
                         tasks[r] = Some(tokio::spawn(link(p, role, ev.clone(), target.clone())));
                     }
+                }
+                // Certaines clés Bluetooth ne remontent presque aucune annonce : un capteur déjà choisi
+                // est aussi appelé directement à son adresse.
+                #[cfg(windows)]
+                for role in ROLES {
+                    let r = role as usize;
+                    let Some(w) = wanted[r].as_ref().filter(|_| tasks[r].is_none()) else { continue };
+                    let Ok(id) = w.id.parse::<btleplug::api::BDAddr>() else { continue };
+                    let p = adapter.add_peripheral(&id.into()).await?;
+                    tasks[r] = Some(tokio::spawn(link(p, role, ev.clone(), target.clone())));
                 }
             }
         }
@@ -220,7 +265,6 @@ async fn search(
 }
 
 async fn link(p: Peripheral, role: Role, ev: Sender<Event>, target: watch::Receiver<Target>) {
-    let _ = ev.send(Event::Link(role, Link::Connecting));
     let r = match role {
         Role::Trainer => trainer(&p, &ev, target).await,
         // Une ceinture envoie une mesure par seconde : 8 s de silence = liaison morte.
@@ -277,29 +321,60 @@ async fn listen(
     }
 }
 
+pub fn power_range(b: &[u8]) -> Option<(i16, i16)> {
+    let [a, b, c, d, ..] = *b else { return None };
+    let r = (i16::from_le_bytes([a, b]), i16::from_le_bytes([c, d]));
+    (r.0 < r.1).then_some(r)
+}
+
 async fn trainer(p: &Peripheral, ev: &Sender<Event>, target: watch::Receiver<Target>) -> Res<()> {
     open(p).await?;
     let bike = find(p, proto::C_BIKE_DATA).ok_or("pas de données vélo FTMS")?;
     let ctl = find(p, proto::C_CONTROL).ok_or("home trainer non pilotable en FTMS")?;
-    let mut data = p.notifications().await?;
+    let data = p.notifications().await?;
     p.subscribe(&ctl).await?;
     p.subscribe(&bike).await?;
     if let Some(s) = find(p, proto::C_STATUS) {
         let _ = p.subscribe(&s).await;
     }
-    let mut range = (0i16, 2000i16);
+    let mut range = None;
     if let Some(c) = find(p, proto::C_POWER_RANGE) {
         if let Ok(Ok(b)) = timeout(Duration::from_secs(3), p.read(&c)).await {
-            if b.len() >= 4 {
-                let r = (i16::from_le_bytes([b[0], b[1]]), i16::from_le_bytes([b[2], b[3]]));
-                if r.0 < r.1 {
-                    range = r;
-                }
-            }
+            range = power_range(&b);
         }
     }
+    drive(Pipe::Ble(p.clone(), ctl, data), range.unwrap_or((0, 2000)), ev, &target).await
+}
+
+/// Liaison ouverte avec un home trainer.
+pub enum Pipe {
+    Ble(Peripheral, Characteristic, BoxStream<'static, ValueNotification>),
+    Net(Tnp),
+}
+
+impl Pipe {
+    /// Prochaine mesure. Interruptible sans rien perdre.
+    async fn next(&mut self) -> Res<(uuid::Uuid, Vec<u8>)> {
+        match self {
+            Pipe::Ble(_, _, data) => Ok(data.next().await.map(|n| (n.uuid, n.value)).ok_or("liaison coupée")?),
+            Pipe::Net(t) => t.notification().await,
+        }
+    }
+    /// Commande de pilotage.
+    async fn write(&mut self, b: &[u8]) -> Res<()> {
+        match self {
+            Pipe::Ble(p, ctl, _) => Ok(timeout(Duration::from_secs(4), p.write(ctl, b, WriteType::WithResponse)).await??),
+            Pipe::Net(t) => t.write(proto::C_CONTROL, b).await,
+        }
+    }
+}
+
+/// Pilote le home trainer jusqu'à la coupure. `range` : puissances acceptées.
+pub async fn drive(mut pipe: Pipe, range: (i16, i16), ev: &Sender<Event>, target: &watch::Receiver<Target>) -> Res<()> {
     let _ = ev.send(Event::Link(Role::Trainer, Link::Connected));
 
+    // En Wi-Fi les mesures arrivent sans cesse : inutile d'attendre autant pour passer au secours.
+    let silence = Duration::from_secs(if matches!(pipe, Pipe::Net(_)) { 10 } else { 20 });
     let mut owned = false;
     let mut applied: Option<Target> = None;
     let mut last_write = Instant::now() - Duration::from_secs(10);
@@ -307,38 +382,38 @@ async fn trainer(p: &Peripheral, ev: &Sender<Event>, target: watch::Receiver<Tar
     let mut tick = interval(Duration::from_millis(250));
     loop {
         tokio::select! {
-            n = data.next() => {
-                let n = n.ok_or("liaison coupée")?;
-                if n.uuid == proto::C_BIKE_DATA {
+            n = pipe.next() => {
+                let (id, value) = n?;
+                if id == proto::C_BIKE_DATA {
                     last_data = Instant::now();
-                    let _ = ev.send(Event::Bike(proto::bike_data(&n.value)));
-                } else if n.uuid == proto::C_CONTROL {
+                    let _ = ev.send(Event::Bike(proto::bike_data(&value)));
+                } else if id == proto::C_CONTROL {
                     // Réponse : 0x80, commande concernée, résultat (1 = succès, 5 = contrôle non accordé)
-                    if let [0x80, op, res, ..] = n.value[..] {
+                    if let [0x80, op, res, ..] = value[..] {
                         match (op, res) {
                             (0x00, 1) => {
                                 owned = true;
                                 applied = None;
                                 let _ = ev.send(Event::Control(true));
-                                timeout(Duration::from_secs(4), p.write(&ctl, &proto::START, WriteType::WithResponse)).await??;
+                                pipe.write(&proto::START).await?;
                                 last_write = Instant::now();
                             }
                             (_, 5) => { owned = false; let _ = ev.send(Event::Control(false)); }
                             _ => {}
                         }
                     }
-                } else if n.uuid == proto::C_STATUS && n.value.first() == Some(&0xFF) {
+                } else if id == proto::C_STATUS && value.first() == Some(&0xFF) {
                     // Une autre appli a pris la main : on la redemande.
                     owned = false;
                     let _ = ev.send(Event::Control(false));
                 }
             }
             _ = tick.tick() => {
-                if last_data.elapsed() > Duration::from_secs(20) { return Err("plus de données".into()); }
+                if last_data.elapsed() > silence { return Err("plus de données".into()); }
                 let since = last_write.elapsed();
                 if !owned {
                     if since > Duration::from_secs(3) {
-                        timeout(Duration::from_secs(4), p.write(&ctl, &proto::REQUEST_CONTROL, WriteType::WithResponse)).await??;
+                        pipe.write(&proto::REQUEST_CONTROL).await?;
                         last_write = Instant::now();
                     }
                 } else if since > Duration::from_millis(450) {
@@ -347,7 +422,7 @@ async fn trainer(p: &Peripheral, ev: &Sender<Event>, target: watch::Receiver<Tar
                         t => t,
                     };
                     if applied != Some(want) {
-                        timeout(Duration::from_secs(4), p.write(&ctl, &want.encode(), WriteType::WithResponse)).await??;
+                        pipe.write(&want.encode()).await?;
                         applied = Some(want);
                         last_write = Instant::now();
                     }

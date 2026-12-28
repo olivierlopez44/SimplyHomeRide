@@ -22,11 +22,13 @@ impl App {
             let mut list = Column::new().spacing(14);
             let mut any = false;
             // Un appareil connecté n'émet plus d'annonce : sans cela il manquerait à la liste.
-            let saved = self.set.devices();
-            let ours = ble::ROLES.into_iter().filter(|r| {
-                radio == Radio::Ble && !self.demo && self.links[*r as usize] == Link::Connected
-            });
-            let ours: Vec<_> = ours.filter_map(|r| saved[r as usize].clone().map(|s| (r, s))).collect();
+            let mut saved = self.set.devices();
+            saved[Role::Trainer as usize] = self.trainer().cloned();
+            let ours = ble::ROLES.into_iter().filter(|r| !self.demo && self.links[*r as usize] == Link::Connected);
+            let ours: Vec<_> = ours
+                .filter_map(|r| saved[r as usize].clone().map(|s| (r, s)))
+                .filter(|(_, s)| radio == if s.wifi() { Radio::Net } else { Radio::Ble })
+                .collect();
             for (r, s) in &ours {
                 any = true;
                 let kind = match r {

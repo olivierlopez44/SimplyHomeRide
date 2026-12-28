@@ -8,6 +8,7 @@ impl App {
             Link::Connected if r == Role::Trainer && !self.control => (format!("{name} : attend le contrôle"), POWER),
             Link::Connected => (name.to_string(), OK),
             Link::None => (format!("{name} : aucun"), DIM),
+            _ if r != Role::Trainer && self.backup(r).is_some() => (format!("{name} : ANT+"), OK),
             _ => (format!("{name} : reconnexion…"), HEART),
         };
         text(t).size(15).color(c).into()

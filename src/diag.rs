@@ -2,13 +2,13 @@
 //! Les appareils qui ne sont pas de sport sont ignorés. Rien n'est piloté ; on ne se connecte
 //! à un appareil que pour lire ses valeurs, à la demande.
 use crate::app::Reading;
-use crate::ble::{self, Res, Role};
+use crate::ble::{self, Device, Res, Role};
 use crate::proto::{self, u16id, BikeData};
 use btleplug::api::{Central, CentralEvent, CentralState, Peripheral as _, ScanFilter};
 use btleplug::platform::{Adapter, Peripheral};
 use futures::{future::join_all, FutureExt, StreamExt};
 use nusb::transfer::{Bulk, In, Out};
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::net::SocketAddr;
 use std::sync::mpsc::{Receiver, Sender};
 use std::time::{Duration, Instant};
@@ -99,10 +99,21 @@ impl Drop for Diag {
 
 impl Diag {
     pub fn start() -> Self {
+        Self::listen(true)
+    }
+
+    /// Clé ANT+ seule, en secours pendant les séances.
+    pub fn ant() -> Self {
+        Self::listen(false)
+    }
+
+    fn listen(all: bool) -> Self {
         let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(1).enable_all().build().expect("runtime tokio");
         let (tx, events) = std::sync::mpsc::channel();
-        rt.spawn(forever(Radio::Ble, tx.clone(), bluetooth));
-        rt.spawn(forever(Radio::Net, tx.clone(), network));
+        if all {
+            rt.spawn(forever(Radio::Ble, tx.clone(), bluetooth));
+            rt.spawn(forever(Radio::Net, tx.clone(), network));
+        }
         rt.spawn(forever(Radio::Ant, tx.clone(), ant));
         Diag { states: [None, None, None], seen: vec![], events, tx, rt: Some(rt) }
     }
@@ -136,6 +147,20 @@ impl Diag {
                 }
             }
         }
+    }
+
+    /// Dernières valeurs ANT+ d'un de ces appareils, reconnu au numéro inscrit dans son nom.
+    pub fn ant_backup(&self, role: Role, devices: &[&Device]) -> Option<BikeData> {
+        let kind = match role {
+            Role::Trainer => ANT_TRAINER,
+            Role::Heart => ANT_HEART,
+            Role::Meter => ANT_POWER,
+        };
+        let e = self.seen.iter().find(|e| {
+            let n = e.seen.id.strip_prefix(kind).and_then(|n| n.trim().parse().ok());
+            e.seen.radio == Radio::Ant && n.is_some_and(|n| devices.iter().any(|d| has_number(&d.name, n)))
+        })?;
+        Some(e.values()).filter(|v| *v != BikeData::default())
     }
 
     fn find(&mut self, r: Radio, id: &str) -> Option<&mut Entry> {
@@ -269,24 +294,72 @@ async fn read_ble(p: Peripheral, send: impl Fn(BikeData)) -> Res<()> {
 }
 
 /// Dialogue « Direct Connect » : les services Bluetooth du home trainer, transportés en TCP.
-struct Tnp {
+pub struct Tnp {
     tcp: TcpStream,
     seq: u8,
+    /// Reçu, pas encore découpé en messages.
+    buf: Vec<u8>,
+    /// Mesures arrivées pendant l'attente d'une réponse.
+    waiting: VecDeque<(Uuid, Vec<u8>)>,
 }
 
 const TNP_SERVICES: u8 = 1;
 const TNP_CHARACTERISTICS: u8 = 2;
+const TNP_READ: u8 = 3;
+const TNP_WRITE: u8 = 4;
 const TNP_ENABLE: u8 = 5;
 const TNP_NOTIFICATION: u8 = 6;
 
 impl Tnp {
-    /// Prochain message : (type, numéro, résultat, données).
+    /// Se connecte et donne les mesures et commandes disponibles.
+    pub async fn open(to: SocketAddr) -> Res<(Self, Vec<Uuid>)> {
+        let tcp = timeout(Duration::from_secs(5), TcpStream::connect(to)).await.map_err(|_| "Connexion impossible")??;
+        tcp.set_nodelay(true)?;
+        let mut t = Tnp { tcp, seq: 0, buf: vec![], waiting: VecDeque::new() };
+        let mut has = vec![];
+        for s in t.ask(TNP_SERVICES, &[]).await?.unwrap_or_default().chunks_exact(16) {
+            let list = t.ask(TNP_CHARACTERISTICS, s).await?.unwrap_or_default();
+            // service, puis (mesure, propriétés) × n
+            for c in list.get(16..).unwrap_or_default().chunks_exact(17) {
+                has.push(Uuid::from_slice(&c[..16])?);
+            }
+        }
+        Ok((t, has))
+    }
+
+    /// Prochain message : (type, numéro, résultat, données). Interruptible sans rien perdre.
     async fn next(&mut self) -> Res<(u8, u8, u8, Vec<u8>)> {
-        let mut h = [0u8; 6];
-        self.tcp.read_exact(&mut h).await?;
-        let mut data = vec![0; u16::from_be_bytes([h[4], h[5]]) as usize];
-        self.tcp.read_exact(&mut data).await?;
-        Ok((h[1], h[2], h[3], data))
+        loop {
+            if let [_, kind, seq, code, hi, lo, rest @ ..] = &self.buf[..] {
+                let n = u16::from_be_bytes([*hi, *lo]) as usize;
+                if let Some(data) = rest.get(..n) {
+                    let m = (*kind, *seq, *code, data.to_vec());
+                    self.buf.drain(..6 + n);
+                    return Ok(m);
+                }
+            }
+            if self.tcp.read_buf(&mut self.buf).await? == 0 {
+                return Err("Liaison coupée".into());
+            }
+        }
+    }
+
+    /// Prochaine mesure. Interruptible sans rien perdre.
+    pub async fn notification(&mut self) -> Res<(Uuid, Vec<u8>)> {
+        loop {
+            if let Some(n) = self.waiting.pop_front() {
+                return Ok(n);
+            }
+            let m = self.next().await?;
+            self.keep(m)?;
+        }
+    }
+
+    fn keep(&mut self, (kind, _, _, data): (u8, u8, u8, Vec<u8>)) -> Res<()> {
+        if let (TNP_NOTIFICATION, Some((id, value))) = (kind, data.split_at_checked(16)) {
+            self.waiting.push_back((Uuid::from_slice(id)?, value.to_vec()));
+        }
+        Ok(())
     }
 
     /// Envoie une demande et attend sa réponse ; `None` si elle est refusée.
@@ -298,40 +371,45 @@ impl Tnp {
         let seq = self.seq;
         timeout(Duration::from_secs(5), async {
             loop {
-                let (k, s, code, data) = self.next().await?;
-                if (k, s) == (kind, seq) {
-                    return Ok((code == 0).then_some(data));
+                let m = self.next().await?;
+                if (m.0, m.1) == (kind, seq) {
+                    return Ok((m.2 == 0).then_some(m.3));
                 }
+                self.keep(m)?;
             }
         })
         .await
         .map_err(|_| "Le home trainer ne répond pas")?
     }
+
+    /// Demande à recevoir une mesure ; `false` si c'est refusé.
+    pub async fn enable(&mut self, id: Uuid) -> Res<bool> {
+        Ok(self.ask(TNP_ENABLE, &[id.as_bytes(), &[1][..]].concat()).await?.is_some())
+    }
+
+    pub async fn read(&mut self, id: Uuid) -> Res<Option<Vec<u8>>> {
+        Ok(self.ask(TNP_READ, id.as_bytes()).await?.and_then(|d| d.get(16..).map(<[u8]>::to_vec)))
+    }
+
+    pub async fn write(&mut self, id: Uuid, value: &[u8]) -> Res<()> {
+        self.ask(TNP_WRITE, &[id.as_bytes(), value].concat()).await?.ok_or("commande refusée")?;
+        Ok(())
+    }
 }
 
 async fn read_net(to: SocketAddr, send: impl Fn(BikeData)) -> Res<()> {
-    let tcp = timeout(Duration::from_secs(5), TcpStream::connect(to)).await.map_err(|_| "Connexion impossible")??;
-    let mut t = Tnp { tcp, seq: 0 };
-    let services = t.ask(TNP_SERVICES, &[]).await?.unwrap_or_default();
+    let (mut t, has) = Tnp::open(to).await?;
     let mut any = false;
-    for s in services.chunks_exact(16) {
-        let list = t.ask(TNP_CHARACTERISTICS, s).await?.unwrap_or_default();
-        // service, puis (mesure, propriétés) × n
-        for c in list.get(16..).unwrap_or_default().chunks_exact(17) {
-            if MEASURES.contains(&Uuid::from_slice(&c[..16])?) {
-                any |= t.ask(TNP_ENABLE, &[&c[..16], &[1]].concat()).await?.is_some();
-            }
-        }
+    for id in has.into_iter().filter(|id| MEASURES.contains(id)) {
+        any |= t.enable(id).await?;
     }
     if !any {
         return Err("Aucune valeur lisible sur cet appareil".into());
     }
     let mut counters = Counters::default();
     loop {
-        let (kind, _, _, data) = timeout(Duration::from_secs(30), t.next()).await.map_err(|_| "Plus de mesures")??;
-        if let (TNP_NOTIFICATION, Some((id, value))) = (kind, data.split_at_checked(16)) {
-            send(measure(Uuid::from_slice(id)?, value, &mut counters));
-        }
+        let (id, value) = timeout(Duration::from_secs(30), t.notification()).await.map_err(|_| "Plus de mesures")??;
+        send(measure(id, &value, &mut counters));
     }
 }
 
@@ -437,20 +515,37 @@ fn question(service: &str) -> Vec<u8> {
     q
 }
 
-/// Une question sur chaque carte réseau, puis trois secondes d'écoute. Partir d'un port
-/// quelconque fait répondre en direct : pas de règle de pare-feu à ajouter.
 async fn network(ev: Sender<Event>) -> Res<()> {
-    let host = std::env::var("COMPUTERNAME").unwrap_or_else(|_| "0.0.0.0".into());
-    let ips: Vec<_> = tokio::net::lookup_host((host, 0)).await?.filter(|a| a.is_ipv4()).collect();
-    let asked = join_all(ips.into_iter().map(|ip| ask(ip, &ev))).await;
-    if !asked.contains(&true) {
-        return Err("Aucun réseau disponible".into());
-    }
+    discover(|Found { name, services, .. }, at| {
+        let k = kinds(&services);
+        let _ = ev.send(Event::Seen(Seen {
+            radio: Radio::Net,
+            id: format!("{}{name}", ble::WIFI),
+            name,
+            kind: if k.is_empty() { "Home trainer (Direct Connect)".into() } else { k },
+            info: at.ip().to_string(),
+            at: Instant::now(),
+            source: Source::Net(at),
+        }));
+    })
+    .await?;
     let _ = ev.send(Event::State(Radio::Net, Ok(())));
     Ok(())
 }
 
-async fn ask(ip: SocketAddr, ev: &Sender<Event>) -> bool {
+/// Une question sur chaque carte réseau, puis trois secondes d'écoute. Partir d'un port
+/// quelconque fait répondre en direct : pas de règle de pare-feu à ajouter.
+pub async fn discover(found: impl Fn(Found, SocketAddr)) -> Res<()> {
+    let host = std::env::var("COMPUTERNAME").unwrap_or_else(|_| "0.0.0.0".into());
+    let ips: Vec<_> = tokio::net::lookup_host((host, 0)).await?.filter(|a| a.is_ipv4()).collect();
+    let asked = join_all(ips.into_iter().map(|ip| ask(ip, &found))).await;
+    if !asked.contains(&true) {
+        return Err("Aucun réseau disponible".into());
+    }
+    Ok(())
+}
+
+async fn ask(ip: SocketAddr, found: &impl Fn(Found, SocketAddr)) -> bool {
     let Ok(s) = UdpSocket::bind(ip).await else { return false };
     if s.send_to(&question(TNP), ("224.0.0.251", 5353)).await.is_err() {
         return false;
@@ -459,17 +554,9 @@ async fn ask(ip: SocketAddr, ev: &Sender<Event>) -> bool {
     let mut buf = [0u8; 9000];
     while let Some(left) = Duration::from_secs(3).checked_sub(since.elapsed()) {
         let Ok(Ok((n, from))) = timeout(left, s.recv_from(&mut buf)).await else { break };
-        for Found { name, services, port } in answers(&buf[..n], TNP) {
-            let k = kinds(&services);
-            let _ = ev.send(Event::Seen(Seen {
-                radio: Radio::Net,
-                id: name.clone(),
-                name,
-                kind: if k.is_empty() { "Home trainer (Direct Connect)".into() } else { k },
-                info: from.ip().to_string(),
-                at: Instant::now(),
-                source: Source::Net(SocketAddr::new(from.ip(), port)),
-            }));
+        for f in answers(&buf[..n], TNP) {
+            let at = SocketAddr::new(from.ip(), f.port);
+            found(f, at);
         }
     }
     // Garde le rythme si l'écoute s'est arrêtée sur une erreur.
@@ -501,9 +588,9 @@ fn dns_name(b: &[u8], mut i: usize) -> Option<(Vec<String>, usize)> {
 
 /// Un appareil annoncé, avec ses services Bluetooth équivalents et son port TCP.
 #[derive(Debug, PartialEq)]
-struct Found {
-    name: String,
-    services: Vec<Uuid>,
+pub struct Found {
+    pub name: String,
+    pub services: Vec<Uuid>,
     port: u16,
 }
 
@@ -565,6 +652,20 @@ fn answers(b: &[u8], service: &str) -> Vec<Found> {
 /// Clé de réseau ANT+, celle de tous les récepteurs ANT+.
 const ANT_KEY: [u8; 8] = [0xB9, 0xA5, 0x21, 0xFB, 0xBD, 0x72, 0xC3, 0x45];
 
+const ANT_POWER: &str = "Puissance";
+const ANT_TRAINER: &str = "Home trainer (FE-C)";
+const ANT_HEART: &str = "Cardio";
+
+/// `HRMPro+:728517`, `ASSIOMA64189U`, `ELITE AVANTI 06981 W` : le numéro ANT+ est dans le nom.
+fn has_number(name: &str, n: u32) -> bool {
+    name.split(|c: char| !c.is_ascii_digit()).any(|d| d.parse() == Ok(n))
+}
+
+/// Attente après une commande : la remise à zéro est plus longue.
+pub fn ant_pause(frame: &[u8]) -> Duration {
+    Duration::from_millis(if frame[2] == 0x4A { 600 } else { 30 })
+}
+
 fn ant_frame(id: u8, data: &[u8]) -> Vec<u8> {
     let mut f = vec![0xA4, data.len() as u8, id];
     f.extend(data);
@@ -599,9 +700,9 @@ fn ant_device(id: u8, d: &[u8]) -> Option<(u32, u8, &'static str)> {
     // le bit 7 du type signale seulement un appairage en cours
     let kind = kind & 0x7F;
     let label = match kind {
-        11 => "Puissance",
-        17 => "Home trainer (FE-C)",
-        120 => "Cardio",
+        11 => ANT_POWER,
+        17 => ANT_TRAINER,
+        120 => ANT_HEART,
         121 => "Vitesse et cadence",
         122 => "Cadence",
         123 => "Vitesse",
@@ -647,6 +748,31 @@ async fn ant(ev: Sender<Event>) -> Res<()> {
         .await?
         .find(|d| d.vendor_id() == 0x0FCF && matches!(d.product_id(), 0x1008 | 0x1009))
         .ok_or("Aucune clé USB ANT+ branchée")?;
+    let network = [&[0], &ANT_KEY[..]].concat();
+    let setup: [(u8, &[u8]); 7] = [
+        (0x4A, &[0]),             // remise à zéro
+        (0x46, &network),         // clé du réseau 0
+        (0x42, &[0, 0, 0]),       // canal 0, en réception, réseau 0
+        (0x51, &[0, 0, 0, 0, 0]), // tous numéros, tous types
+        (0x45, &[0, 57]),         // 2457 MHz
+        (0x66, &[0, 1]),          // messages étendus
+        (0x5B, &[0]),             // écoute permanente
+    ];
+    let setup = setup.map(|(id, data)| ant_frame(id, data));
+    let mut input = AntInput::default();
+    #[cfg(windows)]
+    if key.driver().is_some_and(|d| d.eq_ignore_ascii_case("libusb0")) {
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        let reading = tokio::task::spawn_blocking(move || crate::libusb0::listen(&setup, tx));
+        let mut ok = false;
+        while let Some(b) = rx.recv().await {
+            if !std::mem::replace(&mut ok, true) {
+                let _ = ev.send(Event::State(Radio::Ant, Ok(())));
+            }
+            input.read(&b, &ev)?;
+        }
+        return reading.await?.map_err(|e| format!("Clé ANT+ : {e}").into());
+    }
     let busy = |e: nusb::Error| {
         format!("Clé ANT+ vue mais inaccessible : ferme Zwift et Garmin Express. Sinon, son pilote n’est pas WinUSB. ({e})")
     };
@@ -657,30 +783,32 @@ async fn ant(ev: Sender<Event>) -> Res<()> {
     for _ in 0..4 {
         rx.submit(rx.allocate(rx.max_packet_size()));
     }
-    let key = [&[0], &ANT_KEY[..]].concat();
-    let setup: [(u8, &[u8]); 7] = [
-        (0x4A, &[0]),             // remise à zéro
-        (0x46, &key),             // clé du réseau 0
-        (0x42, &[0, 0, 0]),       // canal 0, en réception, réseau 0
-        (0x51, &[0, 0, 0, 0, 0]), // tous numéros, tous types
-        (0x45, &[0, 57]),         // 2457 MHz
-        (0x66, &[0, 1]),          // messages étendus
-        (0x5B, &[0]),             // écoute permanente
-    ];
-    for (id, data) in setup {
-        tx.submit(ant_frame(id, data).into());
+    for f in setup {
+        let pause = ant_pause(&f);
+        tx.submit(f.into());
         timeout(Duration::from_secs(1), tx.next_complete()).await?.into_result()?;
-        sleep(Duration::from_millis(if id == 0x4A { 600 } else { 30 })).await;
+        sleep(pause).await;
     }
     let _ = ev.send(Event::State(Radio::Ant, Ok(())));
-    let mut buf = vec![];
-    let mut counters: HashMap<(u8, u32), Counters> = HashMap::new();
     loop {
         let c = rx.next_complete().await;
         c.status?;
-        buf.extend_from_slice(&c.buffer[..c.actual_len]);
+        input.read(&c.buffer[..c.actual_len], &ev)?;
         rx.submit(rx.allocate(rx.max_packet_size()));
-        while let Some((id, d)) = ant_next(&mut buf) {
+    }
+}
+
+/// Ce que la clé a reçu, remis en trames puis en valeurs.
+#[derive(Default)]
+struct AntInput {
+    buf: Vec<u8>,
+    counters: HashMap<(u8, u32), Counters>,
+}
+
+impl AntInput {
+    fn read(&mut self, bytes: &[u8], ev: &Sender<Event>) -> Res<()> {
+        self.buf.extend_from_slice(bytes);
+        while let Some((id, d)) = ant_next(&mut self.buf) {
             // Réponse à une commande : canal, commande, résultat (0 = succès)
             if let (0x40, [_, cmd @ 0x42..=0x66, err @ 1..=255, ..]) = (id, &d[..]) {
                 return Err(format!("La clé ANT+ refuse la commande {cmd:#04x} (erreur {err})").into());
@@ -696,10 +824,11 @@ async fn ant(ev: Sender<Event>) -> Res<()> {
                     at: Instant::now(),
                     source: Source::Ant,
                 }));
-                let v = ant_values(kind, &d[1..], counters.entry((kind, n)).or_default());
+                let v = ant_values(kind, &d[1..], self.counters.entry((kind, n)).or_default());
                 let _ = ev.send(Event::Values(Radio::Ant, id, v));
             }
         }
+        Ok(())
     }
 }
 
@@ -757,6 +886,27 @@ mod tests {
         assert!(buf.is_empty());
         assert_eq!(ant_device(0x4E, &data[..9]), None);
         assert_eq!(ant_device(0x40, &data), None);
+    }
+
+    #[test]
+    fn secours_ant() {
+        assert!(has_number("HRMPro+:728517", 728517) && has_number("ASSIOMA64189U", 64189));
+        assert!(has_number("ELITE AVANTI 06981 W", 6981) && !has_number("AVANTI", 6981) && !has_number("X 16981", 6981));
+        let mut d = Diag::listen(false);
+        let (tx, rx) = std::sync::mpsc::channel();
+        d.events = rx;
+        let mut input = AntInput::default();
+        // puissance du capteur n° 64189, puis celle du home trainer n° 6981 : à ne pas confondre
+        for (n, w) in [(64189u16, 200u8), (6981, 150)] {
+            let [lo, hi] = n.to_le_bytes();
+            input.read(&ant_frame(0x4E, &[0, 0x10, 1, 0xFF, 90, 0, 0, w, 0, 0x80, lo, hi, 11, 5]), &tx).unwrap();
+        }
+        d.poll();
+        let dev = |name: &str| Device { id: String::new(), name: name.into() };
+        let (pedals, bike) = (dev("ASSIOMA64189U"), dev("ELITE AVANTI 06981 W"));
+        assert_eq!(d.ant_backup(Role::Meter, &[&pedals]).unwrap().power, Some(200.0));
+        assert_eq!(d.ant_backup(Role::Heart, &[&pedals]), None);
+        assert_eq!(d.ant_backup(Role::Trainer, &[&bike]), None);
     }
 
     #[test]

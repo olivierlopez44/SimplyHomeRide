@@ -14,6 +14,8 @@ Pour l'utilisation, voir le [guide](guide.md).
 | `src/session.rs` | déroulé, pauses, consigne, bilan, export TCX |
 | `src/workout.rs` | lecture des séances JSON et `.zwo` |
 | `src/ble.rs` | connexion et reconnexion des capteurs, simulateur |
+| `src/libusb0.rs` | clé ANT+ restée sur son pilote d'origine (Windows) |
+| `src/wifi.rs` | home trainer en Wi-Fi : recherche, connexion et reconnexion |
 | `src/proto.rs` | trames Bluetooth, sans E/S |
 | `src/diag.rs` | diagnostic Bluetooth, Wi-Fi (mDNS) et ANT+ (clé USB) |
 | `src/store.rs` | dossiers et réglages |
