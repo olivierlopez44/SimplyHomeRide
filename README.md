@@ -22,7 +22,9 @@
 - **Deuxième source de puissance** : un capteur (pédales, manivelle…) s'affiche à côté du home trainer, avec l'écart et les deux courbes sur le même graphique. L'ERG reste toujours réglé sur le home trainer.
 - **Charge et calories** : TSS et kcal en direct et dans le bilan, W/kg si tu indiques ton poids.
 - **Diagnostic des capteurs** : les appareils de sport à portée en Bluetooth, Wi-Fi et ANT+, avec leurs valeurs en direct.
-- **Séances** au format Zwift (`.zwo`) ou JSON.
+- **Tests FTP** : rampe en ERG, 20 min, 2 × 8 min ou 1 h sans ERG, avec la FTP calculée dans le bilan.
+- **Bibliothèque de 37 séances**, de 40 min à 2 h : endurance, seuil, PMA, puissance, cadence, montagne, triathlon. Filtres par catégorie et durée, tri par durée, charge ou intensité.
+- **Tes propres séances** au format Zwift (`.zwo`) ou JSON.
 - **Enregistrement `.tcx`** toutes les minutes, pour Garmin Connect et Strava.
 - **Mode mini** toujours au premier plan, et plein écran lisible de loin.
 

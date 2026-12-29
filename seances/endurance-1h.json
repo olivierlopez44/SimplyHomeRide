@@ -1,9 +1,0 @@
-{
-  "nom": "Endurance 1 h",
-  "description": "Zone 2 continue, cadence souple.",
-  "blocs": [
-    { "type": "rampe", "duree": "10:00", "de": 45, "a": 65 },
-    { "type": "bloc",  "duree": "42:00", "puissance": 68, "cadence": 90, "texte": "Respire par le nez si tu peux" },
-    { "type": "rampe", "duree": "8:00", "de": 60, "a": 40 }
-  ]
-}

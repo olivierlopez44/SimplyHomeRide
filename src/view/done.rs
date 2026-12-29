@@ -37,20 +37,44 @@ impl App {
                 ])
                 .spacing(30)
                 .wrap(),
+            ]
+            .push(r.workout.test.map(|t| self.ftp_test(t.factor, r.estimate())))
+            .extend([
                 canvas(Profile { steps: &r.workout.steps, ftp: r.ftp, bias: r.bias, samples: &r.samples, pos: None, axes: true })
                     .width(Length::Fill)
-                    .height(Length::Fill),
-                text(saved).size(16).color(DIM),
+                    .height(Length::Fill)
+                    .into(),
+                text(saved).size(16).color(DIM).into(),
                 row![
                     button(text("Retour aux séances").font(MEDIUM).size(17)).padding([11, 24]).style(primary).on_press(Msg::Home),
                     small("Ouvrir le dossier", Msg::OpenFolder),
                 ]
                 .spacing(10)
-                .align_y(Alignment::Center),
-            ]
+                .align_y(Alignment::Center)
+                .into(),
+            ])
             .spacing(20),
         )
         .padding(34)
+        .into()
+    }
+
+    /// FTP estimée par un test, à appliquer d'un clic.
+    fn ftp_test(&self, factor: f32, result: Option<(f32, f32)>) -> Element<'_, Msg> {
+        let Some((best, ftp)) = result else {
+            return text("Pas d’estimation de FTP : l’effort mesuré est trop court ou a été interrompu.").size(17).color(HEART).into();
+        };
+        let now = self.set.ftp;
+        // Une démo ne change pas les réglages.
+        let apply = (ftp != now && !self.demo && (50.0..=600.0).contains(&ftp))
+            .then(|| small(format!("Utiliser {ftp:.0} W"), Msg::Ftp(format!("{ftp:.0}"))));
+        row![
+            text(format!("FTP estimée : {ftp:.0} W")).font(MEDIUM).size(23).color(POWER),
+            text(format!("{:.0} % de {best:.0} W · FTP réglée : {now:.0} W", factor * 100.0)).size(17).color(DIM),
+        ]
+        .push(apply)
+        .spacing(20)
+        .align_y(Alignment::Center)
         .into()
     }
 }

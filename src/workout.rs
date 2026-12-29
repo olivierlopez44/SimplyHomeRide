@@ -38,10 +38,21 @@ impl Step {
     }
 }
 
+/// Test de FTP : meilleure moyenne sur `secs` secondes, multipliée par `factor`.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+pub struct FtpTest {
+    #[serde(rename = "secondes")]
+    pub secs: usize,
+    #[serde(rename = "facteur")]
+    pub factor: f32,
+}
+
 #[derive(Debug, Clone)]
 pub struct Workout {
     pub name: String,
     pub description: String,
+    pub category: Option<String>,
+    pub test: Option<FtpTest>,
     pub steps: Vec<Step>,
 }
 
@@ -102,6 +113,8 @@ struct JWorkout {
     nom: String,
     #[serde(default)]
     description: String,
+    categorie: Option<String>,
+    test: Option<FtpTest>,
     blocs: Vec<JBloc>,
 }
 
@@ -224,15 +237,26 @@ fn expand(blocs: &[JBloc], out: &mut Vec<Step>, depth: u32) -> Result<(), String
 }
 
 pub fn parse_json(src: &str) -> Result<Workout, String> {
-    let j: JWorkout = serde_json::from_str(src.trim_start_matches('\u{feff}')).map_err(|e| e.to_string())?;
+    build(serde_json::from_str(src.trim_start_matches('\u{feff}')).map_err(|e| e.to_string())?)
+}
+
+/// Plusieurs séances dans un tableau JSON.
+pub fn parse_list(src: &str) -> Result<Vec<Workout>, String> {
+    serde_json::from_str::<Vec<JWorkout>>(src).map_err(|e| e.to_string())?.into_iter().map(build).collect()
+}
+
+fn build(j: JWorkout) -> Result<Workout, String> {
     let mut steps = vec![];
     expand(&j.blocs, &mut steps, 0)?;
-    check(Workout { name: j.nom, description: j.description, steps })
+    check(Workout { name: j.nom, description: j.description, category: j.categorie, test: j.test, steps })
 }
 
 fn check(w: Workout) -> Result<Workout, String> {
     if w.steps.is_empty() {
         return Err("la séance ne contient aucun bloc".into());
+    }
+    if w.test.is_some_and(|t| t.secs == 0 || !(0.0..=1.0).contains(&t.factor)) {
+        return Err("test : « secondes » doit dépasser 0 et « facteur » être entre 0 et 1".into());
     }
     if w.total() > 12.0 * 3600.0 {
         return Err("la séance dépasse 12 heures".into());
@@ -293,7 +317,7 @@ pub fn parse_zwo(src: &str) -> Result<Workout, String> {
         }
     }
     let name = text("name");
-    check(Workout { name: if name.is_empty() { "Séance Zwift".into() } else { name }, description: text("description"), steps })
+    check(Workout { name: if name.is_empty() { "Séance Zwift".into() } else { name }, description: text("description"), category: None, test: None, steps })
 }
 
 pub fn load(path: &Path) -> Result<Workout, String> {
@@ -307,15 +331,6 @@ pub fn load(path: &Path) -> Result<Workout, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn exemples_valides() {
-        for e in std::fs::read_dir("seances").unwrap() {
-            let p = e.unwrap().path();
-            let w = load(&p).unwrap_or_else(|e| panic!("{p:?} : {e}"));
-            println!("{:30} {:5.0} min  TSS {:.0}", w.name, w.total() / 60.0, w.load(250.0).0);
-        }
-    }
 
     #[test]
     fn json_repetition_et_unites() {

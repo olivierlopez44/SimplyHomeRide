@@ -1,0 +1,595 @@
+[
+  {
+    "nom": "Récupération active",
+    "categorie": "Endurance",
+    "description": "Très facile, pour délier les jambes le lendemain d'une grosse séance.",
+    "blocs": [
+      { "type": "rampe", "duree": "5:00", "de": 40, "a": 50 },
+      { "type": "bloc", "duree": "30:00", "puissance": 50, "cadence": 90, "texte": "Tu dois pouvoir parler sans effort" },
+      { "type": "rampe", "duree": "5:00", "de": 50, "a": 40 }
+    ]
+  },
+  {
+    "nom": "Endurance progressive",
+    "categorie": "Endurance",
+    "description": "De la zone 2 qui monte par paliers jusqu'au tempo.",
+    "blocs": [
+      { "type": "rampe", "duree": "8:00", "de": 50, "a": 65 },
+      { "type": "bloc", "duree": "12:00", "puissance": 65, "cadence": 88 },
+      { "type": "bloc", "duree": "12:00", "puissance": 70, "cadence": 90 },
+      { "type": "bloc", "duree": "8:00", "puissance": 76, "cadence": 92 },
+      { "type": "rampe", "duree": "5:00", "de": 60, "a": 40 }
+    ]
+  },
+  {
+    "nom": "Endurance 1 h",
+    "categorie": "Endurance",
+    "description": "Zone 2 continue, cadence souple.",
+    "blocs": [
+      { "type": "rampe", "duree": "10:00", "de": 45, "a": 65 },
+      { "type": "bloc", "duree": "42:00", "puissance": 68, "cadence": 90, "texte": "Respire par le nez si tu peux" },
+      { "type": "rampe", "duree": "8:00", "de": 60, "a": 40 }
+    ]
+  },
+  {
+    "nom": "Endurance et accélérations",
+    "categorie": "Endurance",
+    "description": "Zone 2 avec sept accélérations de 30 s pour rester vif.",
+    "blocs": [
+      { "type": "rampe", "duree": "10:00", "de": 45, "a": 65 },
+      { "type": "repeter", "fois": 7, "blocs": [
+        { "type": "bloc", "duree": "9:30", "puissance": 68, "cadence": 88 },
+        { "type": "bloc", "duree": "0:30", "puissance": 100, "cadence": 100, "texte": "Accélère en souplesse" }
+      ] },
+      { "type": "rampe", "duree": "10:00", "de": 60, "a": 40 }
+    ]
+  },
+  {
+    "nom": "Sortie longue 2 h",
+    "categorie": "Endurance",
+    "description": "Deux heures de fond, avec trois passages au tempo. Pense à boire et à manger.",
+    "blocs": [
+      { "type": "rampe", "duree": "10:00", "de": 45, "a": 65 },
+      { "type": "repeter", "fois": 3, "blocs": [
+        { "type": "bloc", "duree": "25:00", "puissance": 68, "cadence": 88, "texte": "Bois une gorgée toutes les 10 minutes" },
+        { "type": "bloc", "duree": "5:00", "puissance": 78, "cadence": 90 }
+      ] },
+      { "type": "bloc", "duree": "10:00", "puissance": 65, "cadence": 90 },
+      { "type": "rampe", "duree": "10:00", "de": 60, "a": 40 }
+    ]
+  },
+  {
+    "nom": "Sweet spot 2 × 10",
+    "categorie": "Seuil",
+    "description": "L'essentiel du sweet spot quand le temps manque.",
+    "blocs": [
+      { "type": "rampe", "duree": "8:00", "de": 45, "a": 75 },
+      { "type": "repeter", "fois": 2, "blocs": [
+        { "type": "bloc", "duree": "10:00", "puissance": 90, "cadence": 90 },
+        { "type": "bloc", "duree": "4:00", "puissance": 55 }
+      ] },
+      { "type": "rampe", "duree": "4:00", "de": 60, "a": 40 }
+    ]
+  },
+  {
+    "nom": "Sweet spot 3 × 12",
+    "categorie": "Seuil",
+    "description": "Trois blocs longs juste sous le seuil.",
+    "blocs": [
+      { "type": "rampe", "duree": "10:00", "de": 45, "a": 75 },
+      { "type": "bloc", "duree": "1:00", "puissance": 95, "cadence": 100 },
+      { "type": "bloc", "duree": "2:00", "puissance": 55 },
+      { "type": "repeter", "fois": 3, "blocs": [
+        { "type": "bloc", "duree": "12:00", "puissance": 90, "cadence": 88 },
+        { "type": "bloc", "duree": "4:00", "puissance": 55 }
+      ] },
+      { "type": "rampe", "duree": "6:00", "de": 60, "a": 40 }
+    ]
+  },
+  {
+    "nom": "Seuil 2 × 20",
+    "categorie": "Seuil",
+    "description": "Le classique : deux fois 20 minutes presque à FTP.",
+    "blocs": [
+      { "type": "rampe", "duree": "12:00", "de": 45, "a": 80 },
+      { "type": "bloc", "duree": "1:00", "puissance": 100, "cadence": 100 },
+      { "type": "bloc", "duree": "3:00", "puissance": 55 },
+      { "type": "repeter", "fois": 2, "blocs": [
+        { "type": "bloc", "duree": "20:00", "puissance": 97, "cadence": 90, "texte": "Régulier du début à la fin" },
+        { "type": "bloc", "duree": "6:00", "puissance": 55 }
+      ] },
+      { "type": "rampe", "duree": "7:00", "de": 60, "a": 40 }
+    ]
+  },
+  {
+    "nom": "Autour du seuil 4 × 9",
+    "categorie": "Seuil",
+    "description": "Alternance sous et au-dessus du seuil, pour apprendre à récupérer en roulant fort.",
+    "blocs": [
+      { "type": "rampe", "duree": "12:00", "de": 45, "a": 80 },
+      { "type": "bloc", "duree": "3:00", "puissance": 55 },
+      { "type": "repeter", "fois": 4, "blocs": [
+        { "type": "repeter", "fois": 3, "blocs": [
+          { "type": "bloc", "duree": "2:00", "puissance": 92, "cadence": 88 },
+          { "type": "bloc", "duree": "1:00", "puissance": 106, "cadence": 95 }
+        ] },
+        { "type": "bloc", "duree": "4:00", "puissance": 55 }
+      ] },
+      { "type": "rampe", "duree": "8:00", "de": 60, "a": 40 }
+    ]
+  },
+  {
+    "nom": "Sweet spot 4 × 15",
+    "categorie": "Seuil",
+    "description": "Une heure de sweet spot, en quatre blocs.",
+    "blocs": [
+      { "type": "rampe", "duree": "10:00", "de": 45, "a": 75 },
+      { "type": "repeter", "fois": 4, "blocs": [
+        { "type": "bloc", "duree": "15:00", "puissance": 89, "cadence": 88 },
+        { "type": "bloc", "duree": "5:00", "puissance": 55 }
+      ] },
+      { "type": "rampe", "duree": "10:00", "de": 60, "a": 40 }
+    ]
+  },
+  {
+    "nom": "Tempo 3 × 25",
+    "categorie": "Seuil",
+    "description": "Longs blocs en zone 3, pour tenir l'allure sur la durée.",
+    "blocs": [
+      { "type": "rampe", "duree": "12:00", "de": 45, "a": 70 },
+      { "type": "repeter", "fois": 3, "blocs": [
+        { "type": "bloc", "duree": "25:00", "puissance": 80, "cadence": 88, "texte": "Bois et mange régulièrement" },
+        { "type": "bloc", "duree": "7:00", "puissance": 60 }
+      ] },
+      { "type": "rampe", "duree": "12:00", "de": 65, "a": 40 }
+    ]
+  },
+  {
+    "nom": "PMA express 8 × 1 min",
+    "categorie": "PMA",
+    "description": "Huit minutes d'effort, courtes et intenses.",
+    "blocs": [
+      { "type": "rampe", "duree": "10:00", "de": 45, "a": 85 },
+      { "type": "bloc", "duree": "2:00", "puissance": 55 },
+      { "type": "repeter", "fois": 8, "blocs": [
+        { "type": "bloc", "duree": "1:00", "puissance": 118, "cadence": 100 },
+        { "type": "bloc", "duree": "1:00", "puissance": 50 }
+      ] },
+      { "type": "bloc", "duree": "6:00", "puissance": 60 },
+      { "type": "rampe", "duree": "6:00", "de": 60, "a": 40 }
+    ]
+  },
+  {
+    "nom": "30/30 deux séries",
+    "categorie": "PMA",
+    "description": "Deux séries de dix 30/30.",
+    "blocs": [
+      { "type": "rampe", "duree": "12:00", "de": 45, "a": 80 },
+      { "type": "bloc", "duree": "2:00", "puissance": 55 },
+      { "type": "repeter", "fois": 2, "blocs": [
+        { "type": "repeter", "fois": 10, "blocs": [
+          { "type": "bloc", "duree": 30, "puissance": 120, "cadence": 100 },
+          { "type": "bloc", "duree": 30, "puissance": 50 }
+        ] },
+        { "type": "bloc", "duree": "5:00", "puissance": 55 }
+      ] },
+      { "type": "rampe", "duree": "6:00", "de": 60, "a": 40 }
+    ]
+  },
+  {
+    "nom": "PMA 5 × 3 min",
+    "categorie": "PMA",
+    "description": "Cinq efforts courts au-dessus du seuil.",
+    "blocs": [
+      { "type": "rampe", "duree": "12:00", "de": 45, "a": 80 },
+      { "type": "bloc", "duree": "3:00", "puissance": 55 },
+      { "type": "repeter", "fois": 5, "blocs": [
+        { "type": "bloc", "duree": "3:00", "puissance": 115, "cadence": 95, "texte": "Reste relâché du haut du corps" },
+        { "type": "bloc", "duree": "3:00", "puissance": 50 }
+      ] },
+      { "type": "rampe", "duree": "7:00", "de": 60, "a": 40 }
+    ]
+  },
+  {
+    "nom": "40/20 trois séries",
+    "categorie": "PMA",
+    "description": "Récupérations très courtes : le cardio reste haut pendant toute la série.",
+    "blocs": [
+      { "type": "rampe", "duree": "12:00", "de": 45, "a": 80 },
+      { "type": "bloc", "duree": "3:00", "puissance": 55 },
+      { "type": "repeter", "fois": 3, "blocs": [
+        { "type": "repeter", "fois": 8, "blocs": [
+          { "type": "bloc", "duree": 40, "puissance": 118, "cadence": 100 },
+          { "type": "bloc", "duree": 20, "puissance": 50 }
+        ] },
+        { "type": "bloc", "duree": "5:00", "puissance": 55 }
+      ] },
+      { "type": "rampe", "duree": "6:00", "de": 60, "a": 40 }
+    ]
+  },
+  {
+    "nom": "PMA 6 × 4 min",
+    "categorie": "PMA",
+    "description": "Six efforts de 4 minutes, avec autant de récupération.",
+    "blocs": [
+      { "type": "rampe", "duree": "12:00", "de": 45, "a": 80 },
+      { "type": "bloc", "duree": "3:00", "puissance": 55 },
+      { "type": "repeter", "fois": 6, "blocs": [
+        { "type": "bloc", "duree": "4:00", "puissance": 110, "cadence": 95 },
+        { "type": "bloc", "duree": "4:00", "puissance": 50 }
+      ] },
+      { "type": "rampe", "duree": "7:00", "de": 60, "a": 40 }
+    ]
+  },
+  {
+    "nom": "PMA puis endurance",
+    "categorie": "PMA",
+    "description": "Cinq efforts de 2 minutes, puis 45 minutes de zone 2 sur la fatigue.",
+    "blocs": [
+      { "type": "rampe", "duree": "12:00", "de": 45, "a": 80 },
+      { "type": "bloc", "duree": "3:00", "puissance": 55 },
+      { "type": "repeter", "fois": 5, "blocs": [
+        { "type": "bloc", "duree": "2:00", "puissance": 118, "cadence": 95 },
+        { "type": "bloc", "duree": "2:00", "puissance": 50 }
+      ] },
+      { "type": "bloc", "duree": "45:00", "puissance": 68, "cadence": 90 },
+      { "type": "rampe", "duree": "10:00", "de": 60, "a": 40 }
+    ]
+  },
+  {
+    "nom": "Explosif 6 × 20 s",
+    "categorie": "Puissance",
+    "description": "Six efforts très courts et très forts, avec une récupération complète.",
+    "blocs": [
+      { "type": "rampe", "duree": "10:00", "de": 45, "a": 80 },
+      { "type": "bloc", "duree": "2:00", "puissance": 55 },
+      { "type": "repeter", "fois": 6, "blocs": [
+        { "type": "bloc", "duree": "0:20", "puissance": 170, "cadence": 110, "texte": "À fond, mains en bas du guidon" },
+        { "type": "bloc", "duree": "2:40", "puissance": 50 }
+      ] },
+      { "type": "bloc", "duree": "4:00", "puissance": 65 },
+      { "type": "rampe", "duree": "6:00", "de": 60, "a": 40 }
+    ]
+  },
+  {
+    "nom": "Anaérobie 8 × 1 min",
+    "categorie": "Puissance",
+    "description": "Des minutes bien au-dessus du seuil. La récupération est longue : profites-en.",
+    "blocs": [
+      { "type": "rampe", "duree": "12:00", "de": 45, "a": 80 },
+      { "type": "bloc", "duree": "3:00", "puissance": 55 },
+      { "type": "repeter", "fois": 8, "blocs": [
+        { "type": "bloc", "duree": "1:00", "puissance": 135, "cadence": 100 },
+        { "type": "bloc", "duree": "3:00", "puissance": 50 }
+      ] },
+      { "type": "rampe", "duree": "8:00", "de": 60, "a": 40 }
+    ]
+  },
+  {
+    "nom": "Puissance 10 × 30 s",
+    "categorie": "Puissance",
+    "description": "Dix efforts de 30 secondes, à répéter avec la même qualité.",
+    "blocs": [
+      { "type": "rampe", "duree": "12:00", "de": 45, "a": 80 },
+      { "type": "bloc", "duree": "3:00", "puissance": 55 },
+      { "type": "repeter", "fois": 10, "blocs": [
+        { "type": "bloc", "duree": "0:30", "puissance": 150, "cadence": 105 },
+        { "type": "bloc", "duree": "4:30", "puissance": 55 }
+      ] },
+      { "type": "rampe", "duree": "10:00", "de": 60, "a": 40 }
+    ]
+  },
+  {
+    "nom": "Attaques 5 × 6 min",
+    "categorie": "Puissance",
+    "description": "Une attaque d'une minute, puis il faut tenir l'écart au sweet spot.",
+    "blocs": [
+      { "type": "rampe", "duree": "12:00", "de": 45, "a": 80 },
+      { "type": "bloc", "duree": "3:00", "puissance": 55 },
+      { "type": "repeter", "fois": 5, "blocs": [
+        { "type": "bloc", "duree": "1:00", "puissance": 130, "cadence": 100, "texte": "Attaque !" },
+        { "type": "bloc", "duree": "5:00", "puissance": 90, "cadence": 90, "texte": "Tiens l'écart" },
+        { "type": "bloc", "duree": "6:00", "puissance": 55 }
+      ] },
+      { "type": "bloc", "duree": "5:00", "puissance": 65 },
+      { "type": "rampe", "duree": "10:00", "de": 60, "a": 40 }
+    ]
+  },
+  {
+    "nom": "Fond et explosivité",
+    "categorie": "Puissance",
+    "description": "Deux heures d'endurance, avec 30 secondes très fortes toutes les 10 minutes.",
+    "blocs": [
+      { "type": "rampe", "duree": "10:00", "de": 45, "a": 65 },
+      { "type": "repeter", "fois": 10, "blocs": [
+        { "type": "bloc", "duree": "0:30", "puissance": 150, "cadence": 105 },
+        { "type": "bloc", "duree": "9:30", "puissance": 67, "cadence": 88 }
+      ] },
+      { "type": "rampe", "duree": "10:00", "de": 60, "a": 40 }
+    ]
+  },
+  {
+    "nom": "Vélocité 6 × 2 min",
+    "categorie": "Cadence",
+    "description": "Peu de puissance, beaucoup de tours : le bassin reste stable.",
+    "blocs": [
+      { "type": "rampe", "duree": "8:00", "de": 45, "a": 65, "cadence": 90 },
+      { "type": "repeter", "fois": 6, "blocs": [
+        { "type": "bloc", "duree": "2:00", "puissance": 65, "cadence": 105, "texte": "Reste assis, sans rebondir" },
+        { "type": "bloc", "duree": "2:00", "puissance": 55, "cadence": 85 }
+      ] },
+      { "type": "bloc", "duree": "3:00", "puissance": 60, "cadence": 90 },
+      { "type": "rampe", "duree": "5:00", "de": 60, "a": 40 }
+    ]
+  },
+  {
+    "nom": "Pyramide de cadence",
+    "categorie": "Cadence",
+    "description": "De 80 à 110 tr/min à puissance constante, deux fois.",
+    "blocs": [
+      { "type": "rampe", "duree": "10:00", "de": 45, "a": 65 },
+      { "type": "repeter", "fois": 2, "blocs": [
+        { "type": "bloc", "duree": "4:00", "puissance": 70, "cadence": 80 },
+        { "type": "bloc", "duree": "4:00", "puissance": 70, "cadence": 90 },
+        { "type": "bloc", "duree": "4:00", "puissance": 70, "cadence": 100 },
+        { "type": "bloc", "duree": "4:00", "puissance": 70, "cadence": 110 },
+        { "type": "bloc", "duree": "4:00", "puissance": 55, "cadence": 85 }
+      ] },
+      { "type": "rampe", "duree": "10:00", "de": 60, "a": 40 }
+    ]
+  },
+  {
+    "nom": "Force et vélocité",
+    "categorie": "Cadence",
+    "description": "Gros braquet à 60 tr/min, puis jambes légères à 105.",
+    "blocs": [
+      { "type": "rampe", "duree": "12:00", "de": 45, "a": 75 },
+      { "type": "bloc", "duree": "3:00", "puissance": 55 },
+      { "type": "repeter", "fois": 5, "blocs": [
+        { "type": "bloc", "duree": "5:00", "puissance": 85, "cadence": 60, "texte": "Pousse et tire, dos immobile" },
+        { "type": "bloc", "duree": "3:00", "puissance": 70, "cadence": 105 },
+        { "type": "bloc", "duree": "2:00", "puissance": 55, "cadence": 85 }
+      ] },
+      { "type": "rampe", "duree": "10:00", "de": 60, "a": 40 }
+    ]
+  },
+  {
+    "nom": "Endurance à deux cadences",
+    "categorie": "Cadence",
+    "description": "Zone 2 en changeant de cadence toutes les 5 minutes.",
+    "blocs": [
+      { "type": "rampe", "duree": "10:00", "de": 45, "a": 65 },
+      { "type": "repeter", "fois": 8, "blocs": [
+        { "type": "bloc", "duree": "5:00", "puissance": 68, "cadence": 75 },
+        { "type": "bloc", "duree": "5:00", "puissance": 68, "cadence": 100 }
+      ] },
+      { "type": "rampe", "duree": "10:00", "de": 60, "a": 40 }
+    ]
+  },
+  {
+    "nom": "Col court",
+    "categorie": "Montagne",
+    "description": "Une montée de 20 minutes, de plus en plus raide.",
+    "blocs": [
+      { "type": "rampe", "duree": "10:00", "de": 45, "a": 75 },
+      { "type": "bloc", "duree": "2:00", "puissance": 55 },
+      { "type": "bloc", "duree": "5:00", "puissance": 85, "cadence": 75, "texte": "Pied du col : ne pars pas trop vite" },
+      { "type": "bloc", "duree": "5:00", "puissance": 90, "cadence": 75 },
+      { "type": "bloc", "duree": "5:00", "puissance": 95, "cadence": 72 },
+      { "type": "bloc", "duree": "5:00", "puissance": 100, "cadence": 70, "texte": "Dernier kilomètre" },
+      { "type": "bloc", "duree": "5:00", "puissance": 60, "cadence": 90 },
+      { "type": "rampe", "duree": "8:00", "de": 60, "a": 40 }
+    ]
+  },
+  {
+    "nom": "Lacets",
+    "categorie": "Montagne",
+    "description": "Deux montées avec une relance à la sortie de chaque virage.",
+    "blocs": [
+      { "type": "rampe", "duree": "12:00", "de": 45, "a": 80 },
+      { "type": "bloc", "duree": "3:00", "puissance": 55 },
+      { "type": "repeter", "fois": 2, "blocs": [
+        { "type": "repeter", "fois": 5, "blocs": [
+          { "type": "bloc", "duree": "1:30", "puissance": 95, "cadence": 72 },
+          { "type": "bloc", "duree": "0:30", "puissance": 115, "cadence": 80, "texte": "Relance en danseuse" }
+        ] },
+        { "type": "bloc", "duree": "5:00", "puissance": 50, "cadence": 90 }
+      ] },
+      { "type": "bloc", "duree": "5:00", "puissance": 65, "cadence": 90 },
+      { "type": "rampe", "duree": "10:00", "de": 60, "a": 40 }
+    ]
+  },
+  {
+    "nom": "Force en côte 5 × 6",
+    "categorie": "Montagne",
+    "description": "Montées à basse cadence, assis, pour la force.",
+    "blocs": [
+      { "type": "rampe", "duree": "12:00", "de": 45, "a": 75 },
+      { "type": "bloc", "duree": "3:00", "puissance": 55 },
+      { "type": "repeter", "fois": 5, "blocs": [
+        { "type": "bloc", "duree": "6:00", "puissance": 88, "cadence": 60, "texte": "Assis, gros braquet" },
+        { "type": "bloc", "duree": "4:00", "puissance": 55, "cadence": 90 }
+      ] },
+      { "type": "rampe", "duree": "10:00", "de": 60, "a": 40 }
+    ]
+  },
+  {
+    "nom": "Arrivée au sommet",
+    "categorie": "Montagne",
+    "description": "Une longue approche, puis 30 minutes de col et une attaque finale.",
+    "blocs": [
+      { "type": "rampe", "duree": "12:00", "de": 45, "a": 65 },
+      { "type": "bloc", "duree": "28:00", "puissance": 68, "cadence": 90, "texte": "Approche dans la vallée" },
+      { "type": "bloc", "duree": "10:00", "puissance": 88, "cadence": 75, "texte": "Pied du col" },
+      { "type": "bloc", "duree": "10:00", "puissance": 93, "cadence": 75 },
+      { "type": "bloc", "duree": "7:00", "puissance": 97, "cadence": 72 },
+      { "type": "bloc", "duree": "2:00", "puissance": 110, "cadence": 80, "texte": "Attaque !" },
+      { "type": "bloc", "duree": "1:00", "puissance": 125, "cadence": 85, "texte": "Jusqu'à la ligne" },
+      { "type": "bloc", "duree": "10:00", "puissance": 55, "cadence": 90 },
+      { "type": "rampe", "duree": "10:00", "de": 55, "a": 40 }
+    ]
+  },
+  {
+    "nom": "Trois cols",
+    "categorie": "Montagne",
+    "description": "Trois montées de 18 minutes, séparées par de vraies descentes.",
+    "blocs": [
+      { "type": "rampe", "duree": "10:00", "de": 45, "a": 70 },
+      { "type": "repeter", "fois": 3, "blocs": [
+        { "type": "bloc", "duree": "5:00", "puissance": 85, "cadence": 78, "texte": "Pied du col" },
+        { "type": "bloc", "duree": "10:00", "puissance": 92, "cadence": 72 },
+        { "type": "bloc", "duree": "3:00", "puissance": 100, "cadence": 75, "texte": "Le sommet est en vue" },
+        { "type": "bloc", "duree": "10:00", "puissance": 50, "cadence": 90, "texte": "Descente : bois et mange" }
+      ] },
+      { "type": "rampe", "duree": "11:00", "de": 55, "a": 40 }
+    ]
+  },
+  {
+    "nom": "Étape de montagne",
+    "categorie": "Montagne",
+    "description": "Deux longs cols et une vallée. À garder pour un jour en forme.",
+    "blocs": [
+      { "type": "rampe", "duree": "12:00", "de": 45, "a": 68 },
+      { "type": "bloc", "duree": "15:00", "puissance": 68, "cadence": 90 },
+      { "type": "bloc", "duree": "25:00", "puissance": 85, "cadence": 75, "texte": "Premier col, à ton rythme" },
+      { "type": "bloc", "duree": "10:00", "puissance": 50, "cadence": 90, "texte": "Descente" },
+      { "type": "bloc", "duree": "8:00", "puissance": 65, "cadence": 90, "texte": "Vallée : mange maintenant" },
+      { "type": "bloc", "duree": "20:00", "puissance": 90, "cadence": 75, "texte": "Deuxième col" },
+      { "type": "bloc", "duree": "5:00", "puissance": 98, "cadence": 75, "texte": "Dernier effort" },
+      { "type": "bloc", "duree": "15:00", "puissance": 50, "cadence": 90 },
+      { "type": "rampe", "duree": "10:00", "de": 50, "a": 40 }
+    ]
+  },
+  {
+    "nom": "Triathlon sprint",
+    "categorie": "Triathlon",
+    "description": "Un seul bloc soutenu, comme sur un 20 km, puis de la vélocité pour la transition.",
+    "blocs": [
+      { "type": "rampe", "duree": "10:00", "de": 45, "a": 80 },
+      { "type": "bloc", "duree": "2:00", "puissance": 55 },
+      { "type": "bloc", "duree": "25:00", "puissance": 93, "cadence": 90, "texte": "Position aéro, tête basse" },
+      { "type": "bloc", "duree": "3:00", "puissance": 75, "cadence": 100, "texte": "Prépare la course à pied" },
+      { "type": "rampe", "duree": "5:00", "de": 60, "a": 40 }
+    ]
+  },
+  {
+    "nom": "Enchaînement vélo-course",
+    "categorie": "Triathlon",
+    "description": "Prépare tes chaussures : la séance se termine jambes vives, prêt à courir.",
+    "blocs": [
+      { "type": "rampe", "duree": "10:00", "de": 45, "a": 70 },
+      { "type": "bloc", "duree": "10:00", "puissance": 75, "cadence": 88 },
+      { "type": "repeter", "fois": 3, "blocs": [
+        { "type": "bloc", "duree": "8:00", "puissance": 88, "cadence": 88 },
+        { "type": "bloc", "duree": "2:00", "puissance": 60, "cadence": 95 }
+      ] },
+      { "type": "bloc", "duree": "7:00", "puissance": 85, "cadence": 98, "texte": "Monte en cadence pour la transition" },
+      { "type": "rampe", "duree": "3:00", "de": 70, "a": 55, "cadence": 95, "texte": "Descends et va courir" }
+    ]
+  },
+  {
+    "nom": "Triathlon olympique 3 × 13",
+    "categorie": "Triathlon",
+    "description": "Trois blocs à l'allure d'un 40 km, en position aéro.",
+    "blocs": [
+      { "type": "rampe", "duree": "10:00", "de": 45, "a": 75 },
+      { "type": "bloc", "duree": "2:00", "puissance": 55 },
+      { "type": "repeter", "fois": 3, "blocs": [
+        { "type": "bloc", "duree": "13:00", "puissance": 90, "cadence": 88, "texte": "Position aéro, épaules relâchées" },
+        { "type": "bloc", "duree": "3:00", "puissance": 65, "cadence": 95 }
+      ] },
+      { "type": "bloc", "duree": "5:00", "puissance": 80, "cadence": 98, "texte": "Prépare la transition" },
+      { "type": "rampe", "duree": "5:00", "de": 60, "a": 40 }
+    ]
+  },
+  {
+    "nom": "Half 3 × 20",
+    "categorie": "Triathlon",
+    "description": "L'allure d'un 90 km : solide, mais jamais dans le rouge.",
+    "blocs": [
+      { "type": "rampe", "duree": "10:00", "de": 45, "a": 70 },
+      { "type": "repeter", "fois": 3, "blocs": [
+        { "type": "bloc", "duree": "20:00", "puissance": 82, "cadence": 86, "texte": "Position aéro, bois régulièrement" },
+        { "type": "bloc", "duree": "4:00", "puissance": 60, "cadence": 92 }
+      ] },
+      { "type": "rampe", "duree": "8:00", "de": 60, "a": 40 }
+    ]
+  },
+  {
+    "nom": "Longue distance 4 × 22",
+    "categorie": "Triathlon",
+    "description": "Deux heures à l'allure longue distance, pour s'habituer à la position et à manger sur le vélo.",
+    "blocs": [
+      { "type": "rampe", "duree": "10:00", "de": 45, "a": 70 },
+      { "type": "repeter", "fois": 4, "blocs": [
+        { "type": "bloc", "duree": "22:00", "puissance": 74, "cadence": 85, "texte": "Position aéro. Mange toutes les 20 minutes" },
+        { "type": "bloc", "duree": "3:00", "puissance": 60, "cadence": 92, "texte": "Redresse-toi et étire le dos" }
+      ] },
+      { "type": "rampe", "duree": "10:00", "de": 60, "a": 40 }
+    ]
+  },
+  {
+    "nom": "Test FTP : rampe",
+    "categorie": "Test FTP",
+    "description": "En ERG, la puissance monte sans cesse jusqu'à l'épuisement. Le plus court et le plus simple : rien à gérer. FTP = 75 % de ta meilleure minute.",
+    "test": { "secondes": 60, "facteur": 0.75 },
+    "blocs": [
+      { "type": "rampe", "duree": "10:00", "de": 40, "a": 60 },
+      { "type": "bloc", "duree": "2:00", "puissance": 45, "texte": "La rampe arrive : bois une gorgée" },
+      { "type": "rampe", "duree": "25:00", "de": 46, "a": 196, "cadence": 90, "texte": "Reste assis et tiens le plus longtemps possible. Quand tu lâches, le test s'arrête" },
+      { "type": "rampe", "duree": "8:00", "de": 50, "a": 40, "texte": "C'est fini, récupère" }
+    ]
+  },
+  {
+    "nom": "Test FTP : 20 min",
+    "categorie": "Test FTP",
+    "description": "Sans ERG : tu règles l'effort avec tes vitesses. Le test de référence. FTP = 95 % de ta moyenne sur 20 minutes.",
+    "test": { "secondes": 1200, "facteur": 0.95 },
+    "blocs": [
+      { "type": "rampe", "duree": "12:00", "de": 45, "a": 75 },
+      { "type": "repeter", "fois": 3, "blocs": [
+        { "type": "bloc", "duree": "1:00", "puissance": 100, "cadence": 100 },
+        { "type": "bloc", "duree": "1:00", "puissance": 55 }
+      ] },
+      { "type": "bloc", "duree": "3:00", "puissance": 55, "texte": "L'ERG va se couper : prépare ton braquet" },
+      { "type": "libre", "duree": "5:00", "texte": "5 minutes très fortes, pour entamer tes réserves" },
+      { "type": "bloc", "duree": "10:00", "puissance": 50, "texte": "Récupère. Ensuite, 20 minutes sans ERG" },
+      { "type": "libre", "duree": "20:00", "texte": "Pars à ta FTP actuelle, accélère à mi-parcours, finis à fond" },
+      { "type": "rampe", "duree": "10:00", "de": 50, "a": 40, "texte": "C'est fini, récupère" }
+    ]
+  },
+  {
+    "nom": "Test FTP : 2 × 8 min",
+    "categorie": "Test FTP",
+    "description": "Sans ERG : deux efforts, plus faciles à doser que 20 minutes d'affilée. FTP = 90 % de ton meilleur 8 minutes.",
+    "test": { "secondes": 480, "facteur": 0.9 },
+    "blocs": [
+      { "type": "rampe", "duree": "12:00", "de": 45, "a": 75 },
+      { "type": "repeter", "fois": 3, "blocs": [
+        { "type": "bloc", "duree": "1:00", "puissance": 100, "cadence": 100 },
+        { "type": "bloc", "duree": "1:00", "puissance": 55 }
+      ] },
+      { "type": "bloc", "duree": "3:00", "puissance": 55, "texte": "L'ERG va se couper : prépare ton braquet" },
+      { "type": "libre", "duree": "8:00", "texte": "Le plus fort possible, mais régulier" },
+      { "type": "bloc", "duree": "10:00", "puissance": 50, "texte": "Récupère bien avant le second" },
+      { "type": "libre", "duree": "8:00", "texte": "Dernier effort : donne tout" },
+      { "type": "rampe", "duree": "8:00", "de": 50, "a": 40, "texte": "C'est fini, récupère" }
+    ]
+  },
+  {
+    "nom": "Test FTP : 1 h",
+    "categorie": "Test FTP",
+    "description": "Sans ERG : une heure à fond. Le plus direct et le plus dur. FTP = ta moyenne sur l'heure.",
+    "test": { "secondes": 3600, "facteur": 1.0 },
+    "blocs": [
+      { "type": "rampe", "duree": "12:00", "de": 45, "a": 75 },
+      { "type": "repeter", "fois": 3, "blocs": [
+        { "type": "bloc", "duree": "1:00", "puissance": 100, "cadence": 100 },
+        { "type": "bloc", "duree": "1:00", "puissance": 55 }
+      ] },
+      { "type": "bloc", "duree": "4:00", "puissance": 55, "texte": "L'ERG va se couper : prépare ton braquet" },
+      { "type": "libre", "duree": "1:00:00", "texte": "Pars un peu sous ta FTP actuelle, accélère dans le dernier quart d'heure" },
+      { "type": "rampe", "duree": "8:00", "de": 50, "a": 40, "texte": "C'est fini, récupère" }
+    ]
+  }
+]

@@ -3,6 +3,7 @@ mod app;
 mod ble;
 mod charts;
 mod diag;
+mod library;
 #[cfg(windows)]
 mod libusb0;
 mod proto;

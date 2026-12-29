@@ -1,6 +1,6 @@
 //! Déroulé d'une séance : temps, cible, pause automatique, protection anti-blocage, export TCX.
 use crate::proto::Target;
-use crate::workout::{normalized_power, Workout};
+use crate::workout::{normalized_power, Kind, Workout};
 use chrono::{DateTime, Duration, SecondsFormat, Utc};
 use std::fmt::Write;
 
@@ -126,6 +126,14 @@ impl Session {
         }
     }
 
+    /// Lâcher prise dans la partie dure d'un test en rampe le termine ; au début, ce n'est qu'un arrêt.
+    fn exhausted(&self) -> bool {
+        let ramp = |i: usize| matches!(self.workout.steps[i].kind, Kind::Power { from, to, .. } if to > from);
+        self.workout.test.is_some()
+            && self.workout.locate(self.pos).is_some_and(|(i, _)| ramp(i))
+            && self.planned().is_some_and(|w| w > self.ftp * 0.9)
+    }
+
     pub fn tick(&mut self, dt: f32, live: Live) {
         let cad = live.cadence;
         let pedalling = live.power.unwrap_or(0.0) > 10.0 || cad.unwrap_or(0.0) > 20.0;
@@ -150,6 +158,10 @@ impl Session {
         if self.idle > 3.0 {
             self.state = State::AutoPause;
             self.relieving = false;
+            // Home trainer muet : c'est une coupure, pas un abandon.
+            if live.power.is_some() && self.exhausted() {
+                self.skip(false);
+            }
             return;
         }
 
@@ -171,6 +183,10 @@ impl Session {
         }
         if self.slow > 4.0 {
             self.relieving = true;
+            if self.exhausted() {
+                self.skip(false);
+                return;
+            }
         }
         if self.relieving && self.fast > 2.0 {
             self.relieving = false;
@@ -216,6 +232,42 @@ impl Session {
             power: mean(p).unwrap_or(0.0),
             meter: mean(b).zip(mean(a)),
         }
+    }
+
+    /// Moyenne depuis le début du bloc en cours, pour doser un effort sans cible.
+    pub fn block_average(&self) -> Option<f32> {
+        let start = self.workout.start_of(self.workout.locate(self.pos)?.0);
+        let block = self.samples.iter().rev().take_while(|s| s.pos >= start && s.pos <= self.pos);
+        let (sum, n) = block.fold((0.0, 0), |a, s| (a.0 + s.live.power.unwrap_or(0.0), a.1 + 1));
+        (n > 0).then(|| sum / n as f32)
+    }
+
+    /// Résultat d'un test : (meilleure moyenne, FTP estimée). Seuls comptent les blocs libres et la
+    /// rampe finale, pas l'échauffement ; un effort coupé par une pause ne vaut rien.
+    pub fn estimate(&self) -> Option<(f32, f32)> {
+        let t = self.workout.test?;
+        // 1 % de marge : il peut manquer quelques mesures sur la durée exacte d'un bloc.
+        let n = (t.secs - t.secs / 100).max(1);
+        let measured = |s: &Sample| {
+            let (i, _) = self.workout.locate(s.pos)?;
+            let hard = match self.workout.steps[i].kind {
+                Kind::Free => true,
+                Kind::Power { from, to, .. } => i > 0 && to > from,
+            };
+            hard.then_some(i)
+        };
+        let mut sums = vec![0.0f64];
+        for s in &self.samples {
+            sums.push(sums[sums.len() - 1] + s.live.power.unwrap_or(0.0) as f64);
+        }
+        let best = (n..sums.len())
+            .filter(|&e| {
+                let (a, b) = (&self.samples[e - n], &self.samples[e - 1]);
+                b.wall - a.wall < n as f32 + 5.0 && measured(a).is_some() && measured(a) == measured(b)
+            })
+            .map(|e| ((sums[e] - sums[e - n]) / n as f64) as f32)
+            .reduce(f32::max)?;
+        Some((best, (best * t.factor).round()))
     }
 
     pub fn tcx(&self) -> String {
@@ -384,6 +436,73 @@ mod tests {
         let mut s = s();
         s.tick(0.25, Live { meter: Some(220.0), ..Default::default() });
         assert_eq!(s.state, State::Ready);
+    }
+
+    /// Pédale tout le test proposé par la bibliothèque, avec la puissance donnée par `f`.
+    fn ride_test(name: &str, f: impl Fn(&Session) -> Live) -> Session {
+        let list = crate::workout::parse_list(include_str!("../seances/bibliotheque.json")).unwrap();
+        let mut s = Session::new(list.into_iter().find(|w| w.name == name).unwrap(), 200.0);
+        for _ in 0..40_000 {
+            let live = f(&s);
+            s.tick(0.25, live);
+        }
+        s
+    }
+
+    #[test]
+    fn test_ftp_rampe() {
+        // suit la rampe jusqu'à 300 W, puis lâche : pédales arrêtées, ou cadence effondrée
+        for end in [l(0.0, 0.0), l(120.0, 40.0)] {
+            let s = ride_test("Test FTP : rampe", |s| {
+                let p = s.planned().unwrap_or(0.0);
+                if s.state == State::Running && s.workout.locate(s.pos).unwrap().0 == 2 && p >= 300.0 { end } else { l(p.max(60.0), 90.0) }
+            });
+            assert_eq!(s.state, State::Done, "la fin de la rampe est sautée");
+            // la rampe prend 12 W par minute : meilleure minute à 294 W
+            let (best, ftp) = s.estimate().unwrap();
+            assert!((best - 294.0).abs() < 1.5 && (ftp - 220.5).abs() < 1.5, "{best} {ftp}");
+            assert!(s.samples.len() < 45 * 60 - 200);
+        }
+    }
+
+    #[test]
+    fn test_ftp_sans_erg() {
+        let ride = |name: &str| {
+            ride_test(name, |s| match s.planned() {
+                Some(p) => l(p, 90.0),
+                // les 5 minutes d'ouverture, plus fortes, ne comptent pas
+                None => l(if s.workout.locate(s.pos).is_some_and(|(i, _)| s.workout.steps[i].dur == 300.0) { 350.0 } else { 260.0 }, 90.0),
+            })
+        };
+        for (name, ftp) in [("Test FTP : 20 min", 247.0), ("Test FTP : 2 × 8 min", 234.0), ("Test FTP : 1 h", 260.0)] {
+            let s = ride(name);
+            assert_eq!(s.estimate(), Some((260.0, ftp)), "{name}");
+            // abandon avant la fin du premier effort : pas de résultat
+            let mut short = Session::new(s.workout.clone(), 200.0);
+            let first = s.workout.steps.iter().position(|x| x.kind == Kind::Free && x.dur >= s.workout.test.unwrap().secs as f32).unwrap();
+            short.samples = s.samples.iter().filter(|x| x.pos < s.workout.start_of(first) + s.workout.steps[first].dur * 0.9).copied().collect();
+            assert_eq!(short.estimate(), None, "{name}");
+        }
+        // séance ordinaire : jamais d'estimation
+        assert_eq!(ride("Seuil 2 × 20").estimate(), None);
+    }
+
+    #[test]
+    fn arret_au_debut_de_la_rampe() {
+        let mut s = ride_test("Test FTP : rampe", |_| l(0.0, 0.0));
+        s.pos = s.workout.start_of(2) + 60.0;
+        s.tick(0.25, l(100.0, 90.0));
+        for _ in 0..40 {
+            s.tick(0.25, l(0.0, 0.0));
+        }
+        assert_eq!((s.state, s.workout.locate(s.pos).unwrap().0), (State::AutoPause, 2));
+        // coupure du home trainer en haut de la rampe : le test n'est pas fini non plus
+        s.pos = s.workout.start_of(2) + 900.0;
+        s.tick(0.25, l(270.0, 90.0));
+        for _ in 0..40 {
+            s.tick(0.25, Live::default());
+        }
+        assert_eq!((s.state, s.workout.locate(s.pos).unwrap().0), (State::AutoPause, 2));
     }
 
     #[test]

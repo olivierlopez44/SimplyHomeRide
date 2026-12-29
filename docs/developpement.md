@@ -12,6 +12,7 @@ Pour l'utilisation, voir le [guide](guide.md).
 | `src/style.rs` | couleurs, polices, boutons |
 | `src/charts.rs` | profil de séance et courbes |
 | `src/session.rs` | déroulé, pauses, consigne, bilan, export TCX |
+| `src/library.rs` | liste des séances : dossier, bibliothèque, filtres et tri |
 | `src/workout.rs` | lecture des séances JSON et `.zwo` |
 | `src/ble.rs` | connexion et reconnexion des capteurs, simulateur |
 | `src/libusb0.rs` | clé ANT+ restée sur son pilote d'origine (Windows) |
@@ -19,7 +20,7 @@ Pour l'utilisation, voir le [guide](guide.md).
 | `src/proto.rs` | trames Bluetooth, sans E/S |
 | `src/diag.rs` | diagnostic Bluetooth, Wi-Fi (mDNS) et ANT+ (clé USB) |
 | `src/store.rs` | dossiers et réglages |
-| `seances/` | exemples intégrés au programme |
+| `seances/` | bibliothèque intégrée au programme (`bibliotheque.json`, un tableau de séances) |
 
 La consigne ERG part de `Session::target`, qui ignore le capteur de puissance (`Live::meter`) : un test le vérifie.
 

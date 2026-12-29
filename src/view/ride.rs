@@ -69,7 +69,11 @@ impl App {
                 power
                     .and_then(|p| self.per_kg(p))
                     .into_iter()
-                    .chain([planned.map_or("sans cible".into(), |p| format!("cible {p:.0} W"))])
+                    .chain([match (planned, r.block_average()) {
+                        (Some(p), _) => format!("cible {p:.0} W"),
+                        (None, Some(a)) => format!("moyenne du bloc {a:.0} W"),
+                        _ => "sans cible".into(),
+                    }])
                     .collect::<Vec<_>>()
                     .join(" · "),
                 4

@@ -1,10 +1,11 @@
 //! État de l'application et réaction à chaque message.
 use crate::ble::{self, Cmd, Device, Event, Link, Role};
 use crate::diag::{Diag, Radio};
+use crate::library::{self, Entry, Filter, Sort, Span};
 use crate::proto::{BikeData, Target};
 use crate::session::{Live, Session, State};
 use crate::store::{self, Settings};
-use crate::workout::{self, Workout};
+use crate::workout;
 use iced::{event, keyboard, time, window, Size, Subscription, Task};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -16,6 +17,9 @@ const MINI: Size = Size::new(560.0, 132.0);
 pub enum Msg {
     Tick,
     Pick(usize),
+    Category(String),
+    Span(Span),
+    Sort(Sort),
     Import,
     /// Fichiers choisis ; vide si annulé.
     Files(Vec<PathBuf>),
@@ -44,11 +48,6 @@ pub enum Msg {
     Resized(Size),
     Close,
     Quit,
-}
-
-pub struct Entry {
-    pub path: PathBuf,
-    pub workout: Result<Workout, String>,
 }
 
 /// Une mesure et l'instant où elle a été reçue.
@@ -95,6 +94,7 @@ pub struct App {
     pub ftp_text: String,
     pub weight_text: String,
     pub list: Vec<Entry>,
+    pub filter: Filter,
     pub picked: usize,
     /// Le sélecteur de fichiers est ouvert.
     importing: bool,
@@ -135,12 +135,12 @@ fn with_window(f: impl Fn(window::Id) -> Task<Msg> + Send + 'static) -> Task<Msg
 
 impl App {
     pub fn new() -> (Self, Task<Msg>) {
-        store::install_examples();
         let set = Settings::load();
         let mut app = App {
             ftp_text: format!("{:.0}", set.ftp),
             weight_text: set.weight.map_or(String::new(), |w| w.to_string().replace('.', ",")),
-            list: read_list(&set),
+            list: library::read(&set.folder()),
+            filter: Filter::default(),
             picked: 0,
             importing: false,
             ble: ble::bluetooth(set.devices()),
@@ -292,6 +292,14 @@ impl App {
         }
     }
 
+    /// La séance choisie reste parmi celles que le filtre montre.
+    fn repick(&mut self) {
+        let shown = self.filter.apply(&self.list, self.set.ftp);
+        if !shown.iter().any(|r| r.0 == self.picked) {
+            self.picked = shown.first().map_or(self.picked, |r| r.0);
+        }
+    }
+
     fn save(&mut self) {
         self.last_save = Instant::now();
         let Some(r) = &self.ride else { return };
@@ -372,8 +380,17 @@ impl App {
                 }
             }
             Msg::Pick(i) => self.picked = i,
+            Msg::Category(c) => {
+                self.filter.category = c;
+                self.repick();
+            }
+            Msg::Span(s) => {
+                self.filter.span = s;
+                self.repick();
+            }
+            Msg::Sort(s) => self.filter.sort = s,
             Msg::Reload => {
-                self.list = read_list(&self.set);
+                self.list = library::read(&self.set.folder());
                 self.picked = self.picked.min(self.list.len().saturating_sub(1));
             }
             Msg::Import => {
@@ -411,7 +428,8 @@ impl App {
                     self.set.seances = d;
                     self.set.save();
                     self.notice = None;
-                    self.list = read_list(&self.set);
+                    self.list = library::read(&self.set.folder());
+                    self.filter = Filter::default();
                     self.picked = 0;
                 }
             }
@@ -429,8 +447,9 @@ impl App {
                             }
                         }
                     }
-                    self.list = read_list(&self.set);
-                    if let Some(i) = last.and_then(|p| self.list.iter().position(|e| e.path == p)) {
+                    self.list = library::read(&self.set.folder());
+                    self.filter = Filter::default();
+                    if let Some(i) = last.and_then(|p| self.list.iter().position(|e| e.path.as_ref() == Some(&p))) {
                         self.picked = i;
                     }
                 }
@@ -610,8 +629,4 @@ impl App {
     pub fn ready(&self) -> bool {
         self.links[0] == Link::Connected
     }
-}
-
-fn read_list(set: &Settings) -> Vec<Entry> {
-    store::files(&set.folder()).into_iter().map(|path| Entry { workout: workout::load(&path), path }).collect()
 }

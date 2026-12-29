@@ -7,11 +7,12 @@ mod ride;
 use crate::app::{App, Msg, FULL};
 use crate::ble::{self, Link, Role};
 use crate::charts::{Profile, Trend};
+use crate::library::{self, Sort, Span};
 use crate::session::{Sample, Session, State};
 use crate::style::*;
 use crate::workout;
 use iced::widget::{
-    button, canvas, container, mouse_area, row, scrollable, text, text_input, Column, Space,
+    button, canvas, container, mouse_area, pick_list, row, scrollable, text, text_input, Column, Space,
 };
 use iced::{alignment, Alignment, Background, Border, Color, Element, Length};
 

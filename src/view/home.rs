@@ -5,7 +5,12 @@ use iced::widget::column;
 impl App {
     pub fn home(&self) -> Element<'_, Msg> {
         let mut items = Column::new().spacing(6);
-        for (i, e) in self.list.iter().enumerate() {
+        let shown = self.filter.apply(&self.list, self.set.ftp);
+        if shown.is_empty() {
+            items = items.push(text("Aucune séance avec ces filtres.").size(16).color(DIM));
+        }
+        for &(i, (tss, intensity)) in &shown {
+            let e = &self.list[i];
             let on = i == self.picked;
             let body: Element<Msg> = match &e.workout {
                 Ok(w) => column![
@@ -14,14 +19,21 @@ impl App {
                         text(clock(w.total())).size(15).color(DIM),
                     ]
                     .spacing(8),
+                    row![
+                        text(w.category.as_deref().unwrap_or(library::MINE)).size(14).color(DIM).width(Length::Fill),
+                        text(if w.test.is_some() { "selon ton effort".into() } else { format!("{tss:.0} TSS · {:.0} %", intensity * 100.0) })
+                            .size(14)
+                            .color(DIM),
+                    ]
+                    .spacing(8),
                     canvas(Profile { steps: &w.steps, ftp: self.set.ftp, bias: 1.0, samples: &[], pos: None, axes: false })
                         .width(Length::Fill)
                         .height(34),
                 ]
-                .spacing(8)
+                .spacing(6)
                 .into(),
                 Err(err) => column![
-                    text(e.path.file_name().unwrap_or_default().to_string_lossy().to_string()).font(MEDIUM).size(16),
+                    text(e.path.iter().filter_map(|p| p.file_name()).map(|n| n.to_string_lossy()).collect::<String>()).font(MEDIUM).size(16),
                     text(err.clone()).size(14).color(HEART),
                 ]
                 .spacing(4)
@@ -43,7 +55,20 @@ impl App {
             );
         }
         let left = column![
-            text("Séances").font(BOLD).size(22),
+            row![
+                text("Séances").font(BOLD).size(22).width(Length::Fill),
+                text(format!("{} sur {}", shown.len(), self.list.len())).size(15).color(DIM),
+            ]
+            .align_y(Alignment::Center),
+            column![
+                row![
+                    pick_list(library::categories(&self.list), Some(&self.filter.category), Msg::Category).width(Length::Fill).text_size(15),
+                    pick_list(Span::LIST, Some(self.filter.span), Msg::Span).width(Length::Fill).text_size(15),
+                ]
+                .spacing(6),
+                pick_list(Sort::LIST, Some(self.filter.sort), Msg::Sort).width(Length::Fill).text_size(15),
+            ]
+            .spacing(6),
             scrollable(container(items).padding(iced::Padding::ZERO.right(12))).height(Length::Fill),
             column![
                 text(self.set.folder().display().to_string()).size(13).color(DIM).wrapping(text::Wrapping::Glyph),
@@ -78,9 +103,8 @@ impl App {
                     text(&w.description).size(17).color(DIM),
                     row![
                         fact("Durée", clock(w.total())),
-                        fact("Charge", format!("{tss:.0} TSS")),
-                        fact("Intensité", format!("{:.0} %", i * 100.0)),
                     ]
+                    .extend(w.test.is_none().then(|| [fact("Charge", format!("{tss:.0} TSS")), fact("Intensité", format!("{:.0} %", i * 100.0))]).into_iter().flatten())
                     .spacing(36),
                     canvas(Profile { steps: &w.steps, ftp: self.set.ftp, bias: 1.0, samples: &[], pos: None, axes: true })
                         .width(Length::Fill)

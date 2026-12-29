@@ -81,24 +81,6 @@ impl Settings {
     }
 }
 
-const EXAMPLES: [(&str, &str); 4] = [
-    ("endurance-1h.json", include_str!("../seances/endurance-1h.json")),
-    ("sweet-spot-3x12.json", include_str!("../seances/sweet-spot-3x12.json")),
-    ("pma-5x3.json", include_str!("../seances/pma-5x3.json")),
-    ("30-30.json", include_str!("../seances/30-30.json")),
-];
-
-/// Copie les exemples au tout premier lancement seulement.
-pub fn install_examples() {
-    let d = dir("").join("seances");
-    if !d.exists() {
-        let d = dir("seances");
-        for (n, s) in EXAMPLES {
-            let _ = std::fs::write(d.join(n), s);
-        }
-    }
-}
-
 /// Les séances du dossier `d`, sans ses sous-dossiers.
 pub fn files(d: &Path) -> Vec<PathBuf> {
     let mut v: Vec<PathBuf> = std::fs::read_dir(d)

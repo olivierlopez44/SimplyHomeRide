@@ -9,6 +9,31 @@
 
 « Mode démo » simule un home trainer, un cardio et un capteur de puissance.
 
+## Choisir une séance
+
+La liste montre d'abord les séances de ton dossier, dans l'ordre des noms de fichiers, puis la bibliothèque : 37 séances et 4 tests FTP, intégrés à SimplyHomeRide. Toutes celles de la bibliothèque se règlent sur ta FTP.
+
+- **Catégorie** : « Mes séances » (ton dossier), Endurance, Seuil, PMA, Puissance, Cadence, Montagne, Triathlon ou Test FTP.
+- **Durée** : jusqu'à 1 h, 1 h à 1 h 30, ou plus de 1 h 30.
+- **Tri** : durée, charge (TSS) ou intensité, dans l'ordre croissant.
+
+## Tester ta FTP
+
+Catégorie « Test FTP ». Le bilan donne la FTP estimée, et « Utiliser … W » la met dans tes réglages.
+
+| Test | Mode | Calcul |
+|---|---|---|
+| Rampe (45 min au plus) | ERG : la puissance monte jusqu'à ce que tu lâches | 75 % de la meilleure minute |
+| 20 min (1 h 06) | sans ERG, après 5 min très fortes | 95 % de la moyenne |
+| 2 × 8 min (55 min) | sans ERG | 90 % du meilleur des deux |
+| 1 h (1 h 30) | sans ERG | la moyenne |
+
+- **Rampe** : elle monte de 6 % de ta FTP par minute. Arrête de pédaler, ou laisse tomber la cadence sous 50 : le retour au calme commence tout seul. Si tu lâches avant 90 % de ta FTP réglée, passe-y avec « Bloc suivant ».
+- **Sans ERG** : le home trainer simule du plat, tu doses avec tes vitesses. La moyenne du bloc s'affiche sous la puissance.
+- Une pause pendant l'effort mesuré annule le résultat des tests sans ERG.
+- Ce sont des estimations, à quelques % près. Pour suivre tes progrès, refais toujours le même test.
+- Le calcul utilise la puissance du home trainer, comme l'ERG.
+
 ## Raccourcis
 
 | Touche | Effet |
@@ -79,6 +104,7 @@ Fichiers `.zwo` (Zwift) ou `.json` :
 {
   "nom": "Seuil 2 × 15",
   "description": "Facultatif",
+  "categorie": "Seuil",
   "blocs": [
     { "type": "rampe", "duree": "10:00", "de": 45, "a": 75 },
     { "type": "repeter", "fois": 2, "blocs": [
@@ -91,6 +117,7 @@ Fichiers `.zwo` (Zwift) ou `.json` :
 }
 ```
 
+- `categorie` : facultative. Une nouvelle catégorie s'ajoute au filtre.
 - `duree` : secondes, `"mm:ss"` ou `"h:mm:ss"`.
 - `puissance`, `de`, `a` : % de FTP, ou watts avec `"unite": "watts"`.
 - `libre` : pas de cible, le home trainer passe en pente 0 %.
