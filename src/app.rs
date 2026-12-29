@@ -24,6 +24,7 @@ pub enum Msg {
     OpenFolder,
     Reload,
     Ftp(String),
+    Weight(String),
     Sensor(Role, Option<Device>),
     Demo,
     Diag,
@@ -92,6 +93,7 @@ pub struct Sensors {
 pub struct App {
     pub set: Settings,
     pub ftp_text: String,
+    pub weight_text: String,
     pub list: Vec<Entry>,
     pub picked: usize,
     /// Le sélecteur de fichiers est ouvert.
@@ -137,6 +139,7 @@ impl App {
         let set = Settings::load();
         let mut app = App {
             ftp_text: format!("{:.0}", set.ftp),
+            weight_text: set.weight.map_or(String::new(), |w| w.to_string().replace('.', ",")),
             list: read_list(&set),
             picked: 0,
             importing: false,
@@ -439,6 +442,11 @@ impl App {
                     self.set.ftp = v;
                     self.set.save();
                 }
+            }
+            Msg::Weight(s) => {
+                self.weight_text = s.chars().filter(|c| c.is_ascii_digit() || [',', '.'].contains(c)).take(5).collect();
+                self.set.weight = store::parse_weight(&self.weight_text);
+                self.set.save();
             }
             Msg::Sensor(r, d) => {
                 // L'ancien reste proposé : il n'est pas sûr qu'il soit annoncé de nouveau.

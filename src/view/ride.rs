@@ -66,7 +66,12 @@ impl App {
             cell(
                 if meter_now.is_some() { "Puissance (home trainer)" } else { "Puissance" },
                 watts.into(),
-                planned.map_or("sans cible".into(), |p| format!("cible {p:.0} W")),
+                power
+                    .and_then(|p| self.per_kg(p))
+                    .into_iter()
+                    .chain([planned.map_or("sans cible".into(), |p| format!("cible {p:.0} W"))])
+                    .collect::<Vec<_>>()
+                    .join(" · "),
                 4
             ),
             cell(
@@ -97,6 +102,8 @@ impl App {
             .get(i + 1)
             .map_or("Dernier bloc".to_string(), |s| format!("Ensuite : {} pendant {}", s.label(r.ftp * r.bias), clock(s.dur)));
         let (msg, col) = self.status(r);
+        let sum = r.summary();
+        let load = format!("{:.0} TSS · {:.0} kcal", sum.tss, sum.kj);
         let meter: Option<fn(&Sample) -> Option<f32>> =
             r.samples.iter().any(|s| s.live.meter.is_some()).then_some(|s| s.live.meter);
         let trend = |title, unit, get: fn(&Sample) -> Option<f32>, other, color, span| {
@@ -145,7 +152,12 @@ impl App {
             column![
                 top,
                 numbers,
-                row![text(msg).font(MEDIUM).size(20.0 * k).color(col), Space::new().width(Length::Fill), text(next).size(20.0 * k).color(DIM)],
+                row![
+                    text(msg).font(MEDIUM).size(20.0 * k).color(col).width(Length::Fill),
+                    text(load).size(20.0 * k),
+                    text(next).size(20.0 * k).color(DIM),
+                ]
+                .spacing(30.0 * k),
                 canvas(Profile { steps: &r.workout.steps, ftp: r.ftp, bias: r.bias, samples: &r.samples, pos: Some(r.pos), axes: true })
                     .width(Length::Fill)
                     .height(Length::FillPortion(5)),

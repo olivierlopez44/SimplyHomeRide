@@ -125,6 +125,16 @@ impl App {
                     text_input("250", &self.ftp_text).on_input(Msg::Ftp).size(18).width(70).align_x(alignment::Horizontal::Right),
                     text("W").size(16).color(DIM),
                 ]
+                .push(self.per_kg(self.set.ftp).map(|v| text(v).size(16)))
+                .spacing(10)
+                .align_y(Alignment::Center),
+            )
+            .push(
+                row![
+                    text("Poids").size(16).color(DIM),
+                    text_input("facultatif", &self.weight_text).on_input(Msg::Weight).size(18).width(90).align_x(alignment::Horizontal::Right),
+                    text("kg").size(16).color(DIM),
+                ]
                 .spacing(10)
                 .align_y(Alignment::Center),
             )

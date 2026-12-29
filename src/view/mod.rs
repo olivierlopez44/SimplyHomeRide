@@ -24,6 +24,11 @@ impl App {
             Some(r) => self.riding(r),
         }
     }
+
+    /// Puissance rapportée au poids, s'il est renseigné.
+    fn per_kg(&self, watts: f32) -> Option<String> {
+        self.set.weight.map(|kg| format!("{:.1} W/kg", watts / kg).replace('.', ","))
+    }
 }
 
 fn num(v: Option<f32>) -> String {

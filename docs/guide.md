@@ -5,7 +5,7 @@
 1. Ferme MyWhoosh, My E-Training et toute autre appli reliée au home trainer ou à la ceinture.
 2. Lance `simplyhomeride.exe`, donne un coup de pédale, mets la ceinture.
 3. Dans « Capteurs », clique sur ton home trainer puis sur ta ceinture. Ils sont mémorisés. Un home trainer Wi-Fi « Direct Connect » est proposé deux fois, « (Bluetooth) » et « (Wi-Fi) » : prends l'un ou l'autre. « Changer » permet de revenir sur ce choix.
-4. Règle ta FTP, choisis une séance, « Démarrer », puis pédale : le chrono part tout seul.
+4. Règle ta FTP et, si tu veux voir les W/kg, ton poids. Choisis une séance, « Démarrer », puis pédale : le chrono part tout seul.
 
 « Mode démo » simule un home trainer, un cardio et un capteur de puissance.
 
@@ -27,6 +27,12 @@
 - Activité enregistrée toutes les minutes en `.tcx` (Garmin Connect, Strava).
 
 Tout est dans `Documents\SimplyHomeRide` : `seances`, `activites`, `reglages.json`. « Changer de dossier » lit les séances dans un autre dossier, sans les copier ; « Importer » copie alors dans celui-ci. Le dossier `Documents\Moulinette` des premières versions est repris au premier lancement.
+
+## Charge, calories et W/kg
+
+- **Charge (TSS)** et **calories** s'affichent pendant la séance et dans le bilan. La charge dépend de ta FTP : garde-la à jour.
+- Les calories sont estimées à partir du travail fourni sur les pédales : 1 kJ ≈ 1 kcal, pour un rendement du corps d'environ 24 %. Le poids n'entre pas dans le calcul.
+- **W/kg** : affichés à côté de la FTP, sous la puissance en séance et dans le bilan, si tu as indiqué ton poids. Vide la case pour les masquer.
 
 ## Deuxième source de puissance
 

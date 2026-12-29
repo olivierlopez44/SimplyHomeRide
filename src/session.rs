@@ -254,7 +254,6 @@ impl Session {
 "#,
             id = iso(0.0),
             secs = sum.secs,
-            // 1 kJ mécanique ≈ 1 kcal dépensée (rendement ~24 %)
             kcal = sum.kj,
         )
     }
@@ -266,6 +265,7 @@ pub struct Summary {
     /// Moyennes du capteur et du home trainer, sur les mesures communes.
     pub meter: Option<(f32, f32)>,
     pub np: f32,
+    /// Travail mécanique. Vaut aussi les kcal dépensées : 1 kJ ≈ 1 kcal (rendement ~24 %).
     pub kj: f32,
     pub tss: f32,
     pub hr: Option<f32>,

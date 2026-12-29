@@ -8,6 +8,8 @@ use std::sync::OnceLock;
 #[serde(default)]
 pub struct Settings {
     pub ftp: f32,
+    /// Facultatif, en kg : sert seulement à afficher les W/kg.
+    pub weight: Option<f32>,
     pub trainer: Option<Device>,
     pub heart: Option<Device>,
     pub meter: Option<Device>,
@@ -19,8 +21,15 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { ftp: 250.0, trainer: None, heart: None, meter: None, secours: None, seances: None }
+        Settings { ftp: 250.0, weight: None, trainer: None, heart: None, meter: None, secours: None, seances: None }
     }
+}
+
+const WEIGHTS: std::ops::RangeInclusive<f32> = 30.0..=250.0;
+
+/// Poids saisi, avec une virgule ou un point ; rien s'il est vide ou invraisemblable.
+pub fn parse_weight(s: &str) -> Option<f32> {
+    s.replace(',', ".").parse().ok().filter(|w| WEIGHTS.contains(w))
 }
 
 /// Dossier de l'appli dans `docs`. Celui de l'ancien nom, Moulinette, est renommé ; s'il est
@@ -55,6 +64,7 @@ impl Settings {
         if !(50.0..=600.0).contains(&s.ftp) {
             s.ftp = 250.0;
         }
+        s.weight = s.weight.filter(|w| WEIGHTS.contains(w));
         s
     }
     /// Dans l'ordre de `ble::ROLES`.
@@ -157,6 +167,16 @@ pub fn enable_window(_: u64) {}
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn poids_facultatif() {
+        assert_eq!(parse_weight("72,5"), Some(72.5));
+        assert_eq!(parse_weight("72."), Some(72.0));
+        assert_eq!([parse_weight(""), parse_weight("7"), parse_weight("7,2,5")], [None; 3]);
+        // réglages d'une version précédente, sans poids
+        let s: Settings = serde_json::from_str(r#"{"ftp":210.0}"#).unwrap();
+        assert_eq!((s.ftp, s.weight), (210.0, None));
+    }
 
     #[test]
     fn reprend_l_ancien_dossier() {

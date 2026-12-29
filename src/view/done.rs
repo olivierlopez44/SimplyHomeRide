@@ -24,16 +24,19 @@ impl App {
                     fact("Temps pédalé", clock(s.secs)),
                     fact("Puissance moy.", format!("{:.0} W", s.power)),
                 ]
+                .push(self.per_kg(s.power).map(|v| fact("Rapport poids", v)))
                 .push(meter)
                 .extend([
                     fact("Normalisée", format!("{:.0} W", s.np)),
                     fact("Charge", format!("{:.0} TSS", s.tss)),
                     fact("Travail", format!("{:.0} kJ", s.kj)),
+                    fact("Calories", format!("{:.0} kcal", s.kj)),
                     fact("Cardio moy.", dash(s.hr, "bpm")),
                     fact("Cardio max", dash(s.hr_max, "bpm")),
                     fact("Cadence", dash(s.cadence, "tr/min")),
                 ])
-                .spacing(30),
+                .spacing(30)
+                .wrap(),
                 canvas(Profile { steps: &r.workout.steps, ftp: r.ftp, bias: r.bias, samples: &r.samples, pos: None, axes: true })
                     .width(Length::Fill)
                     .height(Length::Fill),
