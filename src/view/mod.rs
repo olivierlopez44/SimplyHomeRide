@@ -8,7 +8,7 @@ use crate::app::{App, Msg, FULL};
 use crate::ble::{self, Link, Role};
 use crate::charts::{Profile, Trend};
 use crate::library::{self, Sort, Span};
-use crate::session::{Sample, Session, State};
+use crate::session::{correction, Sample, Session, State};
 use crate::style::*;
 use crate::workout;
 use iced::widget::{

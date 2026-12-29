@@ -270,6 +270,22 @@ impl Session {
         Some((best, (best * t.factor).round()))
     }
 
+    /// Moyennes (home trainer, capteur) de chaque palier à puissance constante.
+    pub fn levels(&self) -> Vec<(f32, f32)> {
+        let steps = &self.workout.steps;
+        let mut sums = vec![(0.0, 0.0, 0u32); steps.len()];
+        for s in &self.samples {
+            // Les 30 premières secondes servent à se stabiliser.
+            let Some((i, _)) = self.workout.locate(s.pos).filter(|(_, t)| *t >= 30.0) else { continue };
+            let flat = matches!(steps[i].kind, Kind::Power { from, to, .. } if from == to);
+            if let (true, Some((p, m))) = (flat, s.live.power.zip(s.live.meter)) {
+                sums[i] = (sums[i].0 + p, sums[i].1 + m, sums[i].2 + 1);
+            }
+        }
+        // Moins d'une minute commune, ou un appareil resté à zéro : le palier ne dit rien.
+        sums.into_iter().filter(|s| s.2 >= 60 && s.0 > 0.0 && s.1 > 0.0).map(|(p, m, n)| (p / n as f32, m / n as f32)).collect()
+    }
+
     pub fn tcx(&self) -> String {
         let iso = |s: f32| {
             (self.started + Duration::milliseconds((s * 1000.0) as i64)).to_rfc3339_opts(SecondsFormat::Millis, true)
@@ -309,6 +325,14 @@ impl Session {
             kcal = sum.kj,
         )
     }
+}
+
+/// Correction (en %) qui aligne le capteur sur le home trainer, et variation de l'écart entre paliers (en points).
+pub fn correction(levels: &[(f32, f32)]) -> Option<(f32, f32)> {
+    let (p, m) = levels.iter().fold((0.0, 0.0), |a, l| (a.0 + l.0, a.1 + l.1));
+    let gaps = || levels.iter().map(|(p, m)| (m / p - 1.0) * 100.0);
+    let spread = gaps().reduce(f32::max)? - gaps().reduce(f32::min)?;
+    Some(((p / m - 1.0) * 100.0, spread))
 }
 
 pub struct Summary {
@@ -436,6 +460,28 @@ mod tests {
         let mut s = s();
         s.tick(0.25, Live { meter: Some(220.0), ..Default::default() });
         assert_eq!(s.state, State::Ready);
+    }
+
+    #[test]
+    fn comparaison_par_palier() {
+        let mut s = Session::new(parse_json(crate::store::COMPARISON).unwrap(), 200.0);
+        while s.state != State::Done {
+            let p = s.planned().unwrap();
+            // capteur faux pendant la mise en place de chaque palier : ne doit pas compter
+            let settling = s.workout.locate(s.pos).unwrap().1 < 29.0;
+            s.tick(0.25, Live { meter: Some(if settling { 0.0 } else { p * 0.9 }), ..l(p, 90.0) });
+        }
+        let v = s.levels();
+        assert_eq!(v.iter().map(|l| l.0.round()).collect::<Vec<_>>(), [100.0, 120.0, 140.0, 160.0]);
+        let (c, spread) = correction(&v).unwrap();
+        assert!((c - 11.11).abs() < 0.1 && spread < 0.1, "{c} {spread}");
+        assert!((correction(&[(100.0, 95.0), (200.0, 180.0)]).unwrap().1 - 5.0).abs() < 0.01);
+        assert_eq!(correction(&[]), None);
+        // sans capteur, ou capteur muet : aucun palier
+        s.samples.iter_mut().for_each(|x| x.live.meter = Some(0.0));
+        assert!(s.levels().is_empty());
+        s.samples.iter_mut().for_each(|x| x.live.meter = None);
+        assert!(s.levels().is_empty());
     }
 
     /// Pédale tout le test proposé par la bibliothèque, avec la puissance donnée par `f`.

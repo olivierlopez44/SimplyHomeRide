@@ -5,7 +5,7 @@ use crate::library::{self, Entry, Filter, Sort, Span};
 use crate::proto::{BikeData, Target};
 use crate::session::{Live, Session, State};
 use crate::store::{self, Settings};
-use crate::workout;
+use crate::workout::{self, Workout};
 use iced::{event, keyboard, time, window, Size, Subscription, Task};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -35,6 +35,7 @@ pub enum Msg {
     /// Lire les valeurs d'un appareil du diagnostic, ou arrêter.
     Read(Radio, String),
     Start,
+    Compare,
     Pause,
     Skip(bool),
     Bias(f32),
@@ -116,6 +117,8 @@ pub struct App {
     pub notice: Option<String>,
     pub sensors: Sensors,
     pub ride: Option<Session>,
+    /// La séance en cours compare le capteur au home trainer.
+    pub comparing: bool,
     pub file: Option<PathBuf>,
     pub last: Instant,
     pub last_save: Instant,
@@ -157,6 +160,7 @@ impl App {
             notice: None,
             sensors: Sensors::default(),
             ride: None,
+            comparing: false,
             file: None,
             last: Instant::now(),
             last_save: Instant::now(),
@@ -320,6 +324,16 @@ impl App {
             .and_then(|_| std::fs::rename(&tmp, &path))
             .err()
             .map(|e| format!("Enregistrement impossible : {e}"));
+    }
+
+    fn begin(&mut self, w: Workout, comparing: bool) {
+        if self.ready() && self.ride.is_none() {
+            self.ride = Some(Session::new(w, self.set.ftp));
+            self.comparing = comparing;
+            self.file = None;
+            self.notice = None;
+            self.last_save = Instant::now();
+        }
     }
 
     fn restore(&mut self) -> Task<Msg> {
@@ -513,13 +527,13 @@ impl App {
                 }
             }
             Msg::Start => {
-                if self.ready() && self.ride.is_none() {
-                    if let Some(Ok(w)) = self.list.get(self.picked).map(|e| &e.workout) {
-                        self.ride = Some(Session::new(w.clone(), self.set.ftp));
-                        self.file = None;
-                        self.notice = None;
-                        self.last_save = Instant::now();
-                    }
+                if let Some(Ok(w)) = self.list.get(self.picked).map(|e| &e.workout) {
+                    self.begin(w.clone(), false);
+                }
+            }
+            Msg::Compare => {
+                if let Ok(w) = workout::parse_json(store::COMPARISON) {
+                    self.begin(w, true);
                 }
             }
             Msg::Pause => {

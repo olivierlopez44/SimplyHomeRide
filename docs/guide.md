@@ -70,6 +70,16 @@ Dans « Capteurs », choisis ton capteur de puissance Bluetooth (pédales, maniv
 
 Un capteur uniquement ANT+ apparaît dans le diagnostic, mais ne peut pas servir de source principale.
 
+### Comparer les capteurs
+
+Le bouton « Comparer les capteurs » apparaît sous les capteurs quand le home trainer est connecté et qu'un capteur de puissance est choisi. Il lance une séance de 28 min : échauffement, quatre paliers de 4 min à 50, 60, 70 et 80 % de FTP, retour au calme. Garde le même développement et une cadence régulière.
+
+Le bilan donne l'écart à chaque palier, sans ses 30 premières secondes, et **la correction en %** qui aligne le capteur sur le home trainer. SimplyHomeRide ne modifie pas le capteur : c'est à toi de la saisir dans l'appli du fabricant (« Power scale factor » chez Favero). Si un facteur y est déjà réglé, ajoute la correction à celui-ci. Refais ensuite la comparaison : l'écart doit être proche de 0.
+
+- La comparaison ne dit pas lequel des deux appareils a raison.
+- Un capteur d'un seul côté double la puissance d'une jambe : si l'équilibre entre tes jambes change, la correction change aussi.
+- La correction s'applique aussi dehors. Si tes watts y sont déjà cohérents avec ta FTP, ne la saisis pas.
+
 ## Liaisons de secours
 
 L'accueil indique « En secours : … » sous chaque capteur.

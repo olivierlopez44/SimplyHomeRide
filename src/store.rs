@@ -81,6 +81,9 @@ impl Settings {
     }
 }
 
+/// Lancée par le bouton « Comparer les capteurs », donc absente de la liste des séances.
+pub const COMPARISON: &str = include_str!("../seances/comparaison.json");
+
 /// Les séances du dossier `d`, sans ses sous-dossiers.
 pub fn files(d: &Path) -> Vec<PathBuf> {
     let mut v: Vec<PathBuf> = std::fs::read_dir(d)

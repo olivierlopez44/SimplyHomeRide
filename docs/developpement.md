@@ -20,7 +20,7 @@ Pour l'utilisation, voir le [guide](guide.md).
 | `src/proto.rs` | trames Bluetooth, sans E/S |
 | `src/diag.rs` | diagnostic Bluetooth, Wi-Fi (mDNS) et ANT+ (clé USB) |
 | `src/store.rs` | dossiers et réglages |
-| `seances/` | bibliothèque intégrée au programme (`bibliotheque.json`, un tableau de séances) |
+| `seances/` | bibliothèque intégrée au programme (`bibliotheque.json`, un tableau de séances), et la séance de comparaison des capteurs |
 
 La consigne ERG part de `Session::target`, qui ignore le capteur de puissance (`Live::meter`) : un test le vérifie.
 

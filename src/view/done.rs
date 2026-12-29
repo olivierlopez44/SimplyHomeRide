@@ -38,6 +38,7 @@ impl App {
                 .spacing(30)
                 .wrap(),
             ]
+            .push(self.comparing.then(|| comparison(&r.levels())))
             .push(r.workout.test.map(|t| self.ftp_test(t.factor, r.estimate())))
             .extend([
                 canvas(Profile { steps: &r.workout.steps, ftp: r.ftp, bias: r.bias, samples: &r.samples, pos: None, axes: true })
@@ -77,4 +78,32 @@ impl App {
         .align_y(Alignment::Center)
         .into()
     }
+}
+
+/// Écart à chaque palier, puis la correction à saisir dans l'appli du capteur.
+fn comparison<'a>(levels: &[(f32, f32)]) -> Element<'a, Msg> {
+    let Some((c, spread)) = correction(levels) else {
+        return text("Comparaison impossible : aucun palier n’a au moins une minute de mesures des deux appareils.").size(17).color(HEART).into();
+    };
+    let steps = levels.iter().map(|(p, m)| {
+        column![text(format!("Home trainer {p:.0} W")).size(15).color(DIM), text(versus(*m, Some(*p))).font(MEDIUM).size(23).color(METER)]
+            .spacing(2)
+            .into()
+    });
+    let mut out = column![
+        row(steps).spacing(30).wrap(),
+        text(format!("Correction du capteur pour l’aligner sur le home trainer : {c:+.1} %").replace('.', ",")).font(MEDIUM).size(20),
+    ]
+    .spacing(12);
+    if levels.len() < 4 {
+        out = out.push(text(format!("Mesuré sur {} palier(s) sur 4 : à confirmer.", levels.len())).size(16).color(POWER));
+    }
+    if spread > 4.0 {
+        out = out.push(
+            text(format!("L’écart varie de {spread:.0} points selon le palier : une seule correction restera approximative."))
+                .size(16)
+                .color(POWER),
+        );
+    }
+    out.into()
 }

@@ -135,6 +135,9 @@ impl App {
             self.sensor(Role::Meter, "Capteur de puissance"),
         ]
         .spacing(16);
+        if self.ready() && (self.demo || self.set.meter.is_some()) {
+            right = right.push(small("Comparer les capteurs", Msg::Compare));
+        }
         if let Some(e) = &self.ble_error {
             right = right.push(text(e.clone()).size(15).color(HEART));
         }

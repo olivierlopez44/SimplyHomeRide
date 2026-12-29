@@ -1,0 +1,12 @@
+{
+  "nom": "Comparaison des capteurs",
+  "description": "Quatre paliers pour mesurer l'écart entre le capteur et le home trainer.",
+  "blocs": [
+    { "type": "rampe", "duree": "8:00", "de": 45, "a": 60, "texte": "Échauffement, non mesuré" },
+    { "type": "bloc",  "duree": "4:00", "puissance": 50, "cadence": 90, "texte": "Reste assis, cadence régulière" },
+    { "type": "bloc",  "duree": "4:00", "puissance": 60, "cadence": 90 },
+    { "type": "bloc",  "duree": "4:00", "puissance": 70, "cadence": 90 },
+    { "type": "bloc",  "duree": "4:00", "puissance": 80, "cadence": 90 },
+    { "type": "rampe", "duree": "4:00", "de": 55, "a": 40 }
+  ]
+}
