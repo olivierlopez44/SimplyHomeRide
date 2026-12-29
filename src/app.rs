@@ -30,8 +30,11 @@ pub enum Msg {
     Ftp(String),
     Weight(String),
     HrMax(String),
+    Beep(bool),
     Sensor(Role, Option<Device>),
     Demo,
+    /// Ouvrir ou fermer les réglages.
+    Settings,
     Diag,
     /// Lire les valeurs d'un appareil du diagnostic, ou arrêter.
     Read(Radio, String),
@@ -103,6 +106,7 @@ pub struct App {
     importing: bool,
     pub ble: ble::Handle,
     pub demo: bool,
+    pub settings: bool,
     pub diag: Option<Diag>,
     /// Clé ANT+ ; fermée quand le diagnostic s'en sert.
     ant: Option<Diag>,
@@ -151,6 +155,7 @@ impl App {
             importing: false,
             ble: ble::bluetooth(set.devices()),
             demo: false,
+            settings: false,
             diag: None,
             ant: None,
             heard: [None; 3],
@@ -372,11 +377,15 @@ impl App {
                 let mut save = false;
                 if let Some(r) = &mut self.ride {
                     let before = r.state;
+                    let ending = r.ending();
                     let mut left = dt;
                     while left > 0.0 {
                         let d = left.min(0.25);
                         r.tick(d, live);
                         left -= d;
+                    }
+                    if self.set.beep && r.ending() != ending && r.ending().is_some_and(|s| s <= 3) {
+                        store::beep();
                     }
                     target = r.target();
                     save = before != r.state && matches!(r.state, State::Done | State::Paused | State::AutoPause)
@@ -489,6 +498,14 @@ impl App {
                 self.set.hr_max = store::parse_hr_max(&self.hr_max_text);
                 self.set.save();
             }
+            Msg::Beep(on) => {
+                self.set.beep = on;
+                self.set.save();
+                if on {
+                    // pour l'entendre tout de suite
+                    store::beep();
+                }
+            }
             Msg::Sensor(r, d) => {
                 // L'ancien reste proposé : il n'est pas sûr qu'il soit annoncé de nouveau.
                 let spare = if r == Role::Trainer { self.set.secours.take() } else { None };
@@ -524,6 +541,11 @@ impl App {
                 } else {
                     ble::bluetooth(self.set.devices())
                 };
+            }
+            Msg::Settings => {
+                self.settings = !self.settings;
+                // une saisie invalide n'a pas été retenue
+                self.ftp_text = format!("{:.0}", self.set.ftp);
             }
             Msg::Diag => {
                 self.ant = None;
@@ -606,6 +628,7 @@ impl App {
             }
             Msg::Escape => {
                 self.diag = None;
+                self.settings = false;
                 if self.fullscreen {
                     return self.update(Msg::Fullscreen);
                 }

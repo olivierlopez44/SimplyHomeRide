@@ -152,7 +152,6 @@ fn curve(
 /// Courbe glissante d'un capteur sur les dernières minutes.
 pub struct Trend<'a> {
     pub title: &'static str,
-    pub unit: &'static str,
     pub samples: &'a [Sample],
     pub get: fn(&Sample) -> Option<f32>,
     /// Seconde mesure à comparer, tracée sur la même échelle.
@@ -190,9 +189,6 @@ impl<M> canvas::Program<M> for Trend<'_> {
                 (lo, hi) = (0.0, self.span);
             }
             label(&mut f, "en attente de mesures", Point::new(w / 2.0, head + h / 2.0), alpha(DIM, 0.7), 14.0, alignment::Horizontal::Center, alignment::Vertical::Center);
-        } else {
-            let mean = vals.iter().sum::<f32>() / vals.len() as f32;
-            label(&mut f, &format!("moy. {mean:.0} {}", self.unit), Point::new(w, 0.0), DIM, 14.0, alignment::Horizontal::Right, alignment::Vertical::Top);
         }
         let mid = (lo + hi) / 2.0;
         let half = ((hi - lo) / 2.0 * 1.1).max(self.span / 2.0);

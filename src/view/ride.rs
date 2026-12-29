@@ -37,17 +37,27 @@ impl App {
         let step = &r.workout.steps[i];
         let planned = r.planned();
         let power = self.sensors.recent.get();
+        let sum = r.summary();
+        let ending = r.ending();
 
         let big = |v: String, unit: &'static str, size: f32, c: Color| {
             row![text(v).font(BOLD).size(size * k).line_height(1.0).color(c), container(text(unit).size(20.0 * k).color(DIM)).padding(iced::Padding::ZERO.bottom(size * k * 0.12))]
                 .spacing(8.0 * k)
                 .align_y(Alignment::End)
         };
-        let cell = |title: &'static str, body: Element<'a, Msg>, sub: String, portion: u16| {
-            column![text(title).size(16.0 * k).color(DIM), body, text(sub).size(19.0 * k).color(INK)]
+        let cell = |title: &'static str, body: Element<'a, Msg>, sub: String, means: Element<'a, Msg>, portion: u16| {
+            column![text(title).size(16.0 * k).color(DIM), body, text(sub).size(19.0 * k).color(INK), means]
                 .spacing(4.0 * k)
                 .width(Length::FillPortion(portion))
         };
+        // Mêmes règles que le bilan, pour retrouver les mêmes chiffres à la fin.
+        let means = |get: fn(&Sample) -> Option<f32>, total: Option<f32>| {
+            text(format!("moy. 5 min {} · séance {}", num(r.recent(get)), num(total))).size(16.0 * k).color(DIM)
+        };
+        let meter_means = sum.meter.map(|(m, _)| {
+            let recent = r.recent(|s| s.live.power.and(s.live.meter));
+            text(format!("{} · {m:.0}", num(recent))).size(16.0 * k).color(METER)
+        });
         // Le home trainer en grand, puisqu'il règle l'ERG ; le capteur à côté, dans sa couleur.
         let meter_now = self.sensors.meter_recent.get();
         let watts = big(num(power), "W", 104.0, power_color(power, planned.map(|p| p * r.relief)))
@@ -76,45 +86,53 @@ impl App {
                     }])
                     .collect::<Vec<_>>()
                     .join(" · "),
+                row![means(|s| Some(s.live.power.unwrap_or(0.0)), (!r.samples.is_empty()).then_some(sum.power))]
+                    .push(meter_means)
+                    .spacing(12.0 * k)
+                    .into(),
                 4
             ),
             cell(
                 "Reste du bloc",
-                big(clock(step.dur - t), "", 104.0, INK).into(),
+                big(clock(step.dur - t), "", 104.0, if ending.is_some() { POWER } else { INK }).into(),
                 format!("bloc {} sur {}", i + 1, r.workout.steps.len()),
+                // garde les quatre chiffres alignés
+                text("").size(16.0 * k).into(),
                 4
             ),
             cell(
                 "Cardio",
                 big(num(live.hr), "bpm", 72.0, self.hr_color(live.hr)).into(),
                 r.samples.iter().filter_map(|s| s.live.hr).reduce(f32::max).map_or(String::new(), |m| format!("max {m:.0}")),
+                means(|s| s.live.hr, sum.hr).into(),
                 3
             ),
             cell(
                 "Cadence",
                 big(num(live.cadence), "tr/min", 72.0, CADENCE).into(),
                 step.cadence.map_or(String::new(), |c| format!("vise {c}")),
+                means(|s| s.live.cadence.filter(|c| *c > 0.0), sum.cadence).into(),
                 3
             ),
         ]
         .align_y(Alignment::End)
         .spacing(18.0 * k);
 
-        let next = r
-            .workout
-            .steps
-            .get(i + 1)
-            .map_or("Dernier bloc".to_string(), |s| format!("Ensuite : {} pendant {}", s.label(r.ftp * r.bias), clock(s.dur)));
+        let after = r.workout.steps.get(i + 1).map(|s| format!("{} pendant {}", s.label(r.ftp * r.bias), clock(s.dur)));
+        let next = match (ending, after) {
+            (Some(s), a) => format!("Dans {s} s : {}", a.unwrap_or("fin de la séance".into())),
+            (None, Some(a)) => format!("Ensuite : {a}"),
+            _ => "Dernier bloc".into(),
+        };
         let (msg, col) = self.status(r);
-        let sum = r.summary();
         let load = format!("{:.0} TSS · {:.0} kcal", sum.tss, sum.kj);
         let meter: Option<fn(&Sample) -> Option<f32>> =
             r.samples.iter().any(|s| s.live.meter.is_some()).then_some(|s| s.live.meter);
         let hr_max = self.set.hr_max;
         // la cible du bloc à ± 5, sinon une plage de pédalage courante
         let cadence = step.cadence.map_or((80.0, 100.0), |c| (c as f32 - 5.0, c as f32 + 5.0));
-        let trend = |title, unit, get: fn(&Sample) -> Option<f32>, other, color, span, limits, hr_max| {
-            canvas(Trend { title, unit, samples: &r.samples, get, other, color, window: 300.0, span, limits, hr_max })
+        let trend = |title, get: fn(&Sample) -> Option<f32>, other, color, span, limits, hr_max| {
+            canvas(Trend { title, samples: &r.samples, get, other, color, window: 300.0, span, limits, hr_max })
                 .width(Length::Fill)
                 .height(Length::Fill)
         };
@@ -162,16 +180,16 @@ impl App {
                 row![
                     text(msg).font(MEDIUM).size(20.0 * k).color(col).width(Length::Fill),
                     text(load).size(20.0 * k),
-                    text(next).size(20.0 * k).color(DIM),
+                    text(next).size(20.0 * k).color(if ending.is_some() { POWER } else { DIM }),
                 ]
                 .spacing(30.0 * k),
                 canvas(Profile { steps: &r.workout.steps, ftp: r.ftp, bias: r.bias, samples: &r.samples, pos: Some(r.pos), axes: true })
                     .width(Length::Fill)
                     .height(Length::FillPortion(5)),
                 row![
-                    trend(if meter.is_some() { "Puissance, 5 min (violet : capteur)" } else { "Puissance, 5 min" }, "W", |s| s.live.power, meter, POWER, 60.0, None, None),
-                    trend("Cardio, 5 min", "bpm", |s| s.live.hr, None, HEART, 30.0, hr_max.map(|m| (m * 0.6, m)), hr_max),
-                    trend("Cadence, 5 min", "tr/min", |s| s.live.cadence, None, CADENCE, 30.0, Some(cadence), None),
+                    trend(if meter.is_some() { "Puissance, 5 min (violet : capteur)" } else { "Puissance, 5 min" }, |s| s.live.power, meter, POWER, 60.0, None, None),
+                    trend("Cardio, 5 min", |s| s.live.hr, None, HEART, 30.0, hr_max.map(|m| (m * 0.6, m)), hr_max),
+                    trend("Cadence, 5 min", |s| s.live.cadence, None, CADENCE, 30.0, Some(cadence), None),
                 ]
                 .spacing(30)
                 .height(Length::FillPortion(4)),
@@ -209,7 +227,7 @@ impl App {
                 power_color(power, planned.map(|p| p * r.relief)),
                 98.0
             ),
-            num_w(if done { "Fini".into() } else { clock(r.workout.steps[i].dur - t) }, next, INK, 126.0),
+            num_w(if done { "Fini".into() } else { clock(r.workout.steps[i].dur - t) }, next, if r.ending().is_some() { POWER } else { INK }, 126.0),
             num_w(num(live.hr), "bpm".into(), self.hr_color(live.hr), 72.0),
             num_w(num(live.cadence), "tr/min".into(), CADENCE, 72.0),
             Space::new().width(Length::Fill),

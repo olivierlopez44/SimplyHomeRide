@@ -8,7 +8,7 @@ Pour l'utilisation, voir le [guide](guide.md).
 |---|---|
 | `src/main.rs` | lancement de la fenêtre |
 | `src/app.rs` | état de l'application et réaction aux messages |
-| `src/view/` | un module par écran : accueil, séance, bilan, diagnostic |
+| `src/view/` | un module par écran : accueil, réglages, séance, bilan, diagnostic |
 | `src/style.rs` | couleurs, polices, boutons |
 | `src/charts.rs` | profil de séance et courbes |
 | `src/session.rs` | déroulé, pauses, consigne, bilan, export TCX |

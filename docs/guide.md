@@ -5,7 +5,7 @@
 1. Ferme MyWhoosh, My E-Training et toute autre appli reliée au home trainer ou à la ceinture.
 2. Lance `simplyhomeride.exe`, donne un coup de pédale, mets la ceinture.
 3. Dans « Capteurs », clique sur ton home trainer puis sur ta ceinture. Ils sont mémorisés. Un home trainer Wi-Fi « Direct Connect » est proposé deux fois, « (Bluetooth) » et « (Wi-Fi) » : prends l'un ou l'autre. « Changer » permet de revenir sur ce choix.
-4. Règle ta FTP et, si tu veux, ton poids (pour les W/kg) et ta FC max (pour les zones cardiaques). Choisis une séance, « Démarrer », puis pédale : le chrono part tout seul.
+4. Dans « Réglages », indique ta FTP et, si tu veux, ton poids (pour les W/kg) et ta FC max (pour les zones cardiaques). Choisis une séance, « Démarrer », puis pédale : le chrono part tout seul.
 
 « Mode démo » simule un home trainer, un cardio et un capteur de puissance.
 
@@ -48,16 +48,21 @@ Catégorie « Test FTP ». Le bilan donne la FTP estimée, et « Utiliser … W 
 
 - Arrêt du pédalage pendant 3 s : pause automatique. Tu repars en pédalant.
 - Cadence sous 50 pendant 4 s : la résistance est divisée par deux jusqu'à ce que tu repasses 65.
+- Changement de bloc : dans les 5 dernières secondes, le temps restant passe en jaune et la suite s'affiche avec un compte à rebours. Un bip sonne à 3, 2 et 1 s, aussi en mode mini. Il se coupe dans « Réglages ».
 - Capteur perdu : reconnexion en continu, sans toucher à l'autre capteur.
 - Activité enregistrée toutes les minutes en `.tcx` (Garmin Connect, Strava).
 
-Tout est dans `Documents\SimplyHomeRide` : `seances`, `activites`, `reglages.json`. « Changer de dossier » lit les séances dans un autre dossier, sans les copier ; « Importer » copie alors dans celui-ci. Le dossier `Documents\Moulinette` des premières versions est repris au premier lancement.
+Tout est dans `Documents\SimplyHomeRide` : `seances`, `activites`, `reglages.json`. Dans « Réglages », « Changer de dossier » lit les séances dans un autre dossier, sans les copier ; « Importer » copie alors dans celui-ci. Le dossier `Documents\Moulinette` des premières versions est repris au premier lancement.
 
 ## Charge, calories et W/kg
 
 - **Charge (TSS)** et **calories** s'affichent pendant la séance et dans le bilan. La charge dépend de ta FTP : garde-la à jour.
 - Les calories sont estimées à partir du travail fourni sur les pédales : 1 kJ ≈ 1 kcal, pour un rendement du corps d'environ 24 %. Le poids n'entre pas dans le calcul.
 - **W/kg** : affichés à côté de la FTP, sous la puissance en séance et dans le bilan, si tu as indiqué ton poids. Vide la case pour les masquer.
+
+## Moyennes
+
+Sous la puissance, le cardio et la cadence : la moyenne des 5 dernières minutes, puis celle de toute la séance (en violet, celles du capteur de puissance). Celle de la séance suit les règles du bilan : les secondes sans pédaler ne comptent pas dans la cadence.
 
 ## Cardio et cadence
 

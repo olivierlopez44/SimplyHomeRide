@@ -1,4 +1,4 @@
-//! Accueil : séances, aperçu, capteurs et réglages.
+//! Accueil : séances, aperçu et capteurs.
 use super::*;
 use iced::widget::column;
 
@@ -70,13 +70,7 @@ impl App {
             ]
             .spacing(6),
             scrollable(container(items).padding(iced::Padding::ZERO.right(12))).height(Length::Fill),
-            column![
-                text(self.set.folder().display().to_string()).size(13).color(DIM).wrapping(text::Wrapping::Glyph),
-                row![small("Importer", Msg::Import), small("Changer de dossier", Msg::ChangeFolder), small("Relire", Msg::Reload)]
-                    .spacing(6),
-                small("Dossier de l'appli", Msg::OpenFolder),
-            ]
-            .spacing(6),
+            row![small("Importer", Msg::Import), small("Relire", Msg::Reload)].spacing(6),
         ]
         .spacing(14)
         .width(320);
@@ -147,36 +141,18 @@ impl App {
         let right = right
             .push(Space::new().height(Length::Fill))
             .push(
-                row![
-                    text("FTP").size(16).color(DIM),
-                    text_input("250", &self.ftp_text).on_input(Msg::Ftp).size(18).width(70).align_x(alignment::Horizontal::Right),
-                    text("W").size(16).color(DIM),
-                ]
-                .push(self.per_kg(self.set.ftp).map(|v| text(v).size(16)))
-                .spacing(10)
-                .align_y(Alignment::Center),
+                row![text(format!("FTP {:.0} W", self.set.ftp)).size(16)]
+                    .push(self.per_kg(self.set.ftp).map(|v| text(v).size(16).color(DIM)))
+                    .spacing(10),
             )
             .push(
                 row![
-                    text("Poids").size(16).color(DIM),
-                    text_input("facultatif", &self.weight_text).on_input(Msg::Weight).size(18).width(90).align_x(alignment::Horizontal::Right),
-                    text("kg").size(16).color(DIM),
+                    small("Réglages", Msg::Settings),
+                    small("Diagnostic", Msg::Diag),
+                    small(if self.demo { "Quitter la démo" } else { "Mode démo" }, Msg::Demo),
                 ]
-                .spacing(10)
-                .align_y(Alignment::Center),
-            )
-            .push(
-                row![
-                    text("FC max").size(16).color(DIM),
-                    text_input("facultatif", &self.hr_max_text).on_input(Msg::HrMax).size(18).width(90).align_x(alignment::Horizontal::Right),
-                    text("bpm").size(16).color(DIM),
-                ]
-                .spacing(10)
-                .align_y(Alignment::Center),
-            )
-            .push(
-                row![small(if self.demo { "Quitter la démo" } else { "Mode démo" }, Msg::Demo), small("Diagnostic", Msg::Diag)]
-                    .spacing(6),
+                .spacing(6)
+                .wrap(),
             );
 
         container(

@@ -234,6 +234,20 @@ impl Session {
         }
     }
 
+    /// Moyenne des 5 dernières minutes, comme les courbes.
+    pub fn recent(&self, get: fn(&Sample) -> Option<f32>) -> Option<f32> {
+        let from = self.samples.last()?.wall - 300.0;
+        let last = self.samples.iter().rev().take_while(|s| s.wall >= from).filter_map(get);
+        let (sum, n) = last.fold((0.0, 0), |a, v| (a.0 + v, a.1 + 1));
+        (n > 0).then(|| sum / n as f32)
+    }
+
+    /// Secondes avant le changement de bloc, dans les 5 dernières.
+    pub fn ending(&self) -> Option<u32> {
+        let (i, t) = self.workout.locate(self.pos).filter(|_| self.active())?;
+        Some((self.workout.steps[i].dur - t).ceil() as u32).filter(|s| *s <= 5)
+    }
+
     /// Moyenne depuis le début du bloc en cours, pour doser un effort sans cible.
     pub fn block_average(&self) -> Option<f32> {
         let start = self.workout.start_of(self.workout.locate(self.pos)?.0);
@@ -549,6 +563,32 @@ mod tests {
             s.tick(0.25, Live::default());
         }
         assert_eq!((s.state, s.workout.locate(s.pos).unwrap().0), (State::AutoPause, 2));
+    }
+
+    #[test]
+    fn avertit_avant_le_changement_de_bloc() {
+        let mut s = s();
+        let mut seen = vec![];
+        for _ in 0..260 {
+            s.tick(0.25, l(150.0, 90.0));
+            seen.push(s.ending());
+        }
+        seen.dedup();
+        assert_eq!(seen, [None, Some(5), Some(4), Some(3), Some(2), Some(1), None]);
+        s.pos = 58.0;
+        assert_eq!(s.ending(), Some(2));
+        s.toggle_pause();
+        assert_eq!(s.ending(), None, "rien pendant une pause");
+    }
+
+    #[test]
+    fn moyenne_des_5_dernieres_minutes() {
+        let mut s = s();
+        assert_eq!(s.recent(|x| x.live.power), None);
+        s.samples = (0..900).map(|n| Sample { wall: n as f32, pos: 0.0, live: l(if n < 500 { 100.0 } else { 200.0 }, 90.0) }).collect();
+        assert_eq!(s.recent(|x| x.live.power), Some(200.0));
+        assert!((s.summary().power - 144.4).abs() < 0.1);
+        assert_eq!(s.recent(|x| x.live.meter), None);
     }
 
     #[test]

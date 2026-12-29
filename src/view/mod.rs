@@ -3,6 +3,7 @@ mod diag;
 mod done;
 mod home;
 mod ride;
+mod settings;
 
 use crate::app::{App, Msg, FULL};
 use crate::ble::{self, Link, Role};
@@ -20,6 +21,7 @@ use iced::{alignment, Alignment, Background, Border, Color, Element, Length};
 impl App {
     pub fn view(&self) -> Element<'_, Msg> {
         match &self.ride {
+            None if self.settings => self.settings(),
             None => self.diag.as_ref().map_or_else(|| self.home(), |d| self.diagnostic(d)),
             Some(r) if self.mini => self.mini_view(r),
             Some(r) if r.state == State::Done => self.done(r),

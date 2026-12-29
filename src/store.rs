@@ -12,6 +12,8 @@ pub struct Settings {
     pub weight: Option<f32>,
     /// Facultative, en bpm : repères et couleurs du cardio.
     pub hr_max: Option<f32>,
+    /// Bips avant un changement de bloc.
+    pub beep: bool,
     pub trainer: Option<Device>,
     pub heart: Option<Device>,
     pub meter: Option<Device>,
@@ -23,7 +25,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { ftp: 250.0, weight: None, hr_max: None, trainer: None, heart: None, meter: None, secours: None, seances: None }
+        Settings { ftp: 250.0, weight: None, hr_max: None, beep: true, trainer: None, heart: None, meter: None, secours: None, seances: None }
     }
 }
 
@@ -151,6 +153,18 @@ pub fn keep_awake(on: bool) {
 #[cfg(not(windows))]
 pub fn keep_awake(_: bool) {}
 
+/// Bip court, sans attendre qu'il finisse.
+#[cfg(windows)]
+pub fn beep() {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn Beep(hertz: u32, ms: u32) -> i32;
+    }
+    std::thread::spawn(|| unsafe { Beep(880, 120) });
+}
+#[cfg(not(windows))]
+pub fn beep() {}
+
 /// Le sélecteur de fichiers désactive la fenêtre. S'il ne répond jamais (un logiciel tiers peut
 /// remplacer celui de Windows), l'appli serait bloquée : on la réactive.
 #[cfg(windows)]
@@ -174,9 +188,9 @@ mod tests {
         assert_eq!(parse_weight("72,5"), Some(72.5));
         assert_eq!(parse_weight("72."), Some(72.0));
         assert_eq!([parse_weight(""), parse_weight("7"), parse_weight("7,2,5")], [None; 3]);
-        // réglages d'une version précédente, sans poids
+        // réglages d'une version précédente, sans poids ni bips
         let s: Settings = serde_json::from_str(r#"{"ftp":210.0}"#).unwrap();
-        assert_eq!((s.ftp, s.weight), (210.0, None));
+        assert_eq!((s.ftp, s.weight, s.beep), (210.0, None, true));
     }
 
     #[test]
