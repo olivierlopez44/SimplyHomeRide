@@ -3,8 +3,9 @@ use crate::ble::{self, Cmd, Device, Event, Link, Role};
 use crate::diag::{Diag, Radio};
 use crate::library::{self, Entry, Filter, Sort, Span};
 use crate::proto::{BikeData, Target};
-use crate::session::{Live, Session, State};
+use crate::session::{Guard, Live, Session, State};
 use crate::store::{self, Settings};
+use crate::update::{self, Update};
 use crate::workout::{self, Workout};
 use iced::{event, keyboard, time, window, Size, Subscription, Task};
 use std::path::PathBuf;
@@ -31,6 +32,15 @@ pub enum Msg {
     Weight(String),
     HrMax(String),
     Beep(bool),
+    Guard(Guard),
+    Updates(bool),
+    /// Nouvelle version trouvée au démarrage.
+    Found(Option<Update>),
+    Update,
+    /// Installeur téléchargé.
+    Downloaded(Result<PathBuf, String>),
+    /// Ouvrir ou fermer « Quoi de neuf ».
+    News,
     Sensor(Role, Option<Device>),
     Demo,
     /// Ouvrir ou fermer les réglages.
@@ -107,6 +117,9 @@ pub struct App {
     pub ble: ble::Handle,
     pub demo: bool,
     pub settings: bool,
+    pub news: bool,
+    pub newer: Option<Update>,
+    pub downloading: bool,
     pub diag: Option<Diag>,
     /// Clé ANT+ ; fermée quand le diagnostic s'en sert.
     ant: Option<Diag>,
@@ -144,7 +157,12 @@ fn with_window(f: impl Fn(window::Id) -> Task<Msg> + Send + 'static) -> Task<Msg
 
 impl App {
     pub fn new() -> (Self, Task<Msg>) {
-        let set = Settings::load();
+        let mut set = Settings::load();
+        let news = set.version.as_deref() != Some(update::VERSION);
+        if news {
+            set.version = Some(update::VERSION.into());
+            set.save();
+        }
         let mut app = App {
             ftp_text: format!("{:.0}", set.ftp),
             weight_text: set.weight.map_or(String::new(), |w| w.to_string().replace('.', ",")),
@@ -156,6 +174,9 @@ impl App {
             ble: ble::bluetooth(set.devices()),
             demo: false,
             settings: false,
+            news,
+            newer: None,
+            downloading: false,
             diag: None,
             ant: None,
             heard: [None; 3],
@@ -181,7 +202,12 @@ impl App {
         if std::env::args().any(|a| a == "--demo") {
             let _ = app.update(Msg::Demo);
         }
-        (app, Task::none())
+        let check = if app.set.updates {
+            Task::perform(async { tokio::task::spawn_blocking(update::check).await.ok().flatten() }, Msg::Found)
+        } else {
+            Task::none()
+        };
+        (app, check)
     }
 
     pub fn live(&self) -> Live {
@@ -336,7 +362,9 @@ impl App {
 
     fn begin(&mut self, w: Workout, comparing: bool) {
         if self.ready() && self.ride.is_none() {
-            self.ride = Some(Session::new(w, self.set.ftp));
+            let mut r = Session::new(w, self.set.ftp);
+            r.guard = self.set.guard;
+            self.ride = Some(r);
             self.comparing = comparing;
             self.file = None;
             self.notice = None;
@@ -506,6 +534,37 @@ impl App {
                     store::beep();
                 }
             }
+            Msg::Guard(g) => {
+                self.set.guard = g.valid();
+                self.set.save();
+            }
+            Msg::Updates(on) => {
+                self.set.updates = on;
+                self.set.save();
+            }
+            Msg::Found(u) => self.newer = u,
+            Msg::Update => {
+                let Some(u) = self.newer.clone().filter(|_| !self.downloading) else { return Task::none() };
+                if !update::installed() {
+                    store::open(u.page.as_ref());
+                    return Task::none();
+                }
+                self.downloading = true;
+                self.notice = None;
+                let get = async move { tokio::task::spawn_blocking(move || update::download(&u)).await };
+                return Task::perform(get, |r| Msg::Downloaded(r.unwrap_or_else(|e| Err(e.to_string()))));
+            }
+            Msg::Downloaded(r) => {
+                self.downloading = false;
+                // Une séance a pu démarrer entre-temps : on ne la coupe pas.
+                if self.ride.is_none() {
+                    match r.and_then(|p| update::install(&p)) {
+                        Ok(()) => return self.update(Msg::Close),
+                        Err(e) => self.notice = Some(format!("Mise à jour impossible : {e}")),
+                    }
+                }
+            }
+            Msg::News => self.news = !self.news,
             Msg::Sensor(r, d) => {
                 // L'ancien reste proposé : il n'est pas sûr qu'il soit annoncé de nouveau.
                 let spare = if r == Role::Trainer { self.set.secours.take() } else { None };
@@ -629,6 +688,7 @@ impl App {
             Msg::Escape => {
                 self.diag = None;
                 self.settings = false;
+                self.news = false;
                 if self.fullscreen {
                     return self.update(Msg::Fullscreen);
                 }

@@ -2,6 +2,7 @@
 use crate::proto::Target;
 use crate::workout::{normalized_power, Kind, Workout};
 use chrono::{DateTime, Duration, SecondsFormat, Utc};
+use serde::{Deserialize, Serialize};
 use std::fmt::Write;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -46,6 +47,7 @@ pub struct Session {
     /// Allègement de la cible (1 = cible normale).
     pub relief: f32,
     pub relieving: bool,
+    pub guard: Guard,
     wall: f32,
     idle: f32,
     slow: f32,
@@ -53,8 +55,40 @@ pub struct Session {
     since_sample: f32,
 }
 
-const LOW_CADENCE: f32 = 50.0;
-const OK_CADENCE: f32 = 65.0;
+/// Protection anti-blocage, réglable.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Guard {
+    pub on: bool,
+    /// Elle agit sous cette cadence…
+    pub low: f32,
+    /// … tenue pendant ce nombre de secondes,
+    pub delay: f32,
+    /// ramène la résistance à ce pourcentage de la cible,
+    pub keep: f32,
+    /// et la rend à partir de cette cadence.
+    pub resume: f32,
+}
+
+impl Default for Guard {
+    fn default() -> Self {
+        Guard { on: true, low: 50.0, delay: 4.0, keep: 50.0, resume: 65.0 }
+    }
+}
+
+impl Guard {
+    /// La reprise reste au-dessus du déclenchement, sinon la résistance ferait le yoyo.
+    pub fn valid(self) -> Self {
+        let low = self.low.clamp(30.0, 80.0);
+        Guard {
+            on: self.on,
+            low,
+            delay: self.delay.clamp(1.0, 15.0),
+            keep: self.keep.clamp(20.0, 90.0),
+            resume: self.resume.clamp(low + 5.0, 100.0),
+        }
+    }
+}
 
 impl Session {
     pub fn new(workout: Workout, ftp: f32) -> Self {
@@ -69,6 +103,7 @@ impl Session {
             started: Utc::now(),
             relief: 0.6,
             relieving: false,
+            guard: Guard::default(),
             wall: 0.0,
             idle: 0.0,
             slow: 0.0,
@@ -167,11 +202,11 @@ impl Session {
 
         // Anti « spirale de la mort » : cadence trop basse, on allège jusqu'à ce qu'elle remonte.
         match cad {
-            Some(c) if self.erg && c < LOW_CADENCE => {
+            Some(c) if self.erg && c < self.guard.low => {
                 self.slow += dt;
                 self.fast = 0.0;
             }
-            Some(c) if c >= OK_CADENCE => {
+            Some(c) if c >= self.guard.resume => {
                 self.slow = 0.0;
                 self.fast += dt;
             }
@@ -181,8 +216,9 @@ impl Session {
                 self.fast += dt;
             }
         }
-        if self.slow > 4.0 {
-            self.relieving = true;
+        if self.slow > self.guard.delay {
+            // La fin d'un test en rampe ne dépend pas de la protection.
+            self.relieving = self.guard.on;
             if self.exhausted() {
                 self.skip(false);
                 return;
@@ -192,7 +228,7 @@ impl Session {
             self.relieving = false;
         }
         if self.relieving {
-            self.relief = 0.5;
+            self.relief = self.guard.keep / 100.0;
         } else {
             self.relief = (self.relief + 0.08 * dt).min(1.0);
         }
@@ -425,6 +461,36 @@ mod tests {
             s.tick(0.25, l(120.0, 85.0));
         }
         assert_eq!(s.target(), Target::Erg(200));
+    }
+
+    #[test]
+    fn protection_reglable() {
+        let ride = |guard: Guard, cadence: f32, secs: usize| {
+            let mut s = Session { guard, ..s() };
+            for n in 0..(10 + secs) * 4 {
+                s.tick(0.25, l(200.0, if n < 40 { 90.0 } else { cadence }));
+            }
+            s.target()
+        };
+        let g = Guard { low: 40.0, delay: 8.0, keep: 70.0, ..Default::default() };
+        assert_eq!(ride(g, 42.0, 20), Target::Erg(200), "au-dessus du seuil choisi");
+        assert_eq!(ride(g, 38.0, 7), Target::Erg(200), "avant le délai choisi");
+        assert_eq!(ride(g, 38.0, 10), Target::Erg(140));
+        assert_eq!(ride(Guard { on: false, ..g }, 38.0, 20), Target::Erg(200));
+        // la reprise suit le déclenchement, et un fichier modifié à la main reste raisonnable
+        assert_eq!(Guard { low: 70.0, ..Default::default() }.valid().resume, 75.0);
+        assert_eq!(Guard { keep: 0.0, delay: -1.0, ..Default::default() }.valid(), Guard { keep: 20.0, delay: 1.0, ..Default::default() });
+    }
+
+    #[test]
+    fn rampe_finie_sans_protection() {
+        let mut s = ride_test("Test FTP : rampe", |_| l(0.0, 0.0));
+        s.guard.on = false;
+        s.pos = s.workout.start_of(2) + 900.0;
+        for _ in 0..40 {
+            s.tick(0.25, l(120.0, 40.0));
+        }
+        assert_eq!(s.workout.locate(s.pos).unwrap().0, 3);
     }
 
     #[test]

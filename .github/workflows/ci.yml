@@ -41,12 +41,21 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+      # Sinon l'appli se croirait toujours en retard et proposerait la mise à jour sans fin.
+      - name: Le tag correspond à Cargo.toml
+        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+      - name: Nouveautés de cette version
+        run: |
+          awk -v v="${GITHUB_REF_NAME#v}" '/^## /{p=($2==v);next} p' CHANGELOG.md > nouveautes.md
+          grep -q '^- ' nouveautes.md
       - uses: actions/download-artifact@v4
       - run: |
           mv SimplyHomeRide-windows/release/simplyhomeride.exe simplyhomeride-${GITHUB_REF_NAME}-windows-portable.exe
           mv SimplyHomeRide-windows/packager/*-setup.exe .
       - uses: softprops/action-gh-release@v2
         with:
+          body_path: nouveautes.md
           files: |
             simplyhomeride-*-windows-portable.exe
             *-setup.exe

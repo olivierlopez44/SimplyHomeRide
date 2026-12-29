@@ -1,5 +1,6 @@
 //! Écran des réglages.
 use super::*;
+use crate::update;
 use iced::widget::{column, toggler};
 
 impl App {
@@ -12,6 +13,36 @@ impl App {
             .spacing(10)
             .align_y(Alignment::Center)
         };
+        let g = self.set.guard;
+        let mut guard = vec![line(
+            "Alléger la résistance",
+            "En ERG, quand la cadence s’effondre.",
+            toggler(g.on).on_toggle(move |on| Msg::Guard(Guard { on, ..g })).size(24),
+        )];
+        if g.on {
+            guard.extend([
+                line(
+                    "Cadence de déclenchement",
+                    "Agit quand tu restes en dessous. Par défaut : 50.",
+                    steps(format!("{:.0} tr/min", g.low), Guard { low: g.low - 5.0, ..g }, Guard { low: g.low + 5.0, ..g }),
+                ),
+                line(
+                    "Délai",
+                    "Temps passé sous cette cadence avant d’agir. Par défaut : 4.",
+                    steps(format!("{:.0} s", g.delay), Guard { delay: g.delay - 1.0, ..g }, Guard { delay: g.delay + 1.0, ..g }),
+                ),
+                line(
+                    "Résistance gardée",
+                    "En % de la cible. Par défaut : 50.",
+                    steps(format!("{:.0} %", g.keep), Guard { keep: g.keep - 5.0, ..g }, Guard { keep: g.keep + 5.0, ..g }),
+                ),
+                line(
+                    "Cadence de reprise",
+                    "La résistance remonte en douceur à partir de là. Par défaut : 65.",
+                    steps(format!("{:.0} tr/min", g.resume), Guard { resume: g.resume - 5.0, ..g }, Guard { resume: g.resume + 5.0, ..g }),
+                ),
+            ]);
+        }
         container(
             column![
                 row![text("Réglages").font(BOLD).size(28).width(Length::Fill), small("Retour", Msg::Settings)]
@@ -46,6 +77,7 @@ impl App {
                                 toggler(self.set.beep).on_toggle(Msg::Beep).size(24),
                             )],
                         ),
+                        section("Protection anti-blocage", guard),
                         section(
                             "Séances",
                             [
@@ -53,8 +85,20 @@ impl App {
                                 line("Dossier de l’appli", "Activités enregistrées et réglages.", small("Ouvrir", Msg::OpenFolder)),
                             ],
                         ),
+                        section(
+                            "Mises à jour",
+                            [
+                                line(
+                                    "Chercher au démarrage",
+                                    "Interroge GitHub. Rien ne s’installe sans ton accord.",
+                                    toggler(self.set.updates).on_toggle(Msg::Updates).size(24),
+                                ),
+                                line("Version installée", update::VERSION, small("Quoi de neuf", Msg::News)),
+                            ],
+                        ),
                     ]
-                    .spacing(18),
+                    .spacing(18)
+                    .padding(iced::Padding::ZERO.right(14)),
                 )
                 .height(Length::Fill),
             ]
@@ -69,6 +113,18 @@ impl App {
 
 fn section<'a>(title: &'a str, lines: impl IntoIterator<Item = Element<'a, Msg>>) -> Element<'a, Msg> {
     container(column![text(title).font(BOLD).size(20)].extend(lines).spacing(18)).width(Length::Fill).padding(18).style(panel).into()
+}
+
+/// Valeur encadrée par − et +.
+fn steps<'a>(value: String, less: Guard, more: Guard) -> Element<'a, Msg> {
+    row![
+        small("−", Msg::Guard(less)),
+        text(value).size(17).width(80).align_x(alignment::Horizontal::Center),
+        small("+", Msg::Guard(more)),
+    ]
+    .spacing(6)
+    .align_y(Alignment::Center)
+    .into()
 }
 
 /// Un réglage : son nom et son explication à gauche, de quoi le changer à droite.

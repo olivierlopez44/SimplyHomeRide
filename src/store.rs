@@ -1,5 +1,7 @@
 //! Dossiers, réglages et petites fonctions système.
 use crate::ble::Device;
+use crate::session::Guard;
+use crate::update::VERSION;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -14,6 +16,12 @@ pub struct Settings {
     pub hr_max: Option<f32>,
     /// Bips avant un changement de bloc.
     pub beep: bool,
+    pub guard: Guard,
+    /// Chercher une nouvelle version au démarrage.
+    pub updates: bool,
+    /// Dernière version lancée ; absente des réglages d'avant la 0.4.0.
+    #[serde(default)]
+    pub version: Option<String>,
     pub trainer: Option<Device>,
     pub heart: Option<Device>,
     pub meter: Option<Device>,
@@ -25,7 +33,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { ftp: 250.0, weight: None, hr_max: None, beep: true, trainer: None, heart: None, meter: None, secours: None, seances: None }
+        Settings { ftp: 250.0, weight: None, hr_max: None, beep: true, guard: Guard::default(), updates: true, version: Some(VERSION.into()), trainer: None, heart: None, meter: None, secours: None, seances: None }
     }
 }
 
@@ -83,6 +91,7 @@ impl Settings {
         }
         s.weight = s.weight.filter(|w| WEIGHTS.contains(w));
         s.hr_max = s.hr_max.filter(|h| HR_MAX.contains(h));
+        s.guard = s.guard.valid();
         s
     }
     /// Dans l'ordre de `ble::ROLES`.
@@ -188,9 +197,11 @@ mod tests {
         assert_eq!(parse_weight("72,5"), Some(72.5));
         assert_eq!(parse_weight("72."), Some(72.0));
         assert_eq!([parse_weight(""), parse_weight("7"), parse_weight("7,2,5")], [None; 3]);
-        // réglages d'une version précédente, sans poids ni bips
+        // réglages d'une version précédente, sans poids, bips ni protection
         let s: Settings = serde_json::from_str(r#"{"ftp":210.0}"#).unwrap();
-        assert_eq!((s.ftp, s.weight, s.beep), (210.0, None, true));
+        assert_eq!((s.ftp, s.weight, s.beep, s.guard), (210.0, None, true, Guard::default()));
+        // « Quoi de neuf » s'ouvre après une mise à jour, pas à la première installation
+        assert_eq!((s.version, Settings::default().version.as_deref()), (None, Some(VERSION)));
     }
 
     #[test]

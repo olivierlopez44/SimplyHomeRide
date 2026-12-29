@@ -28,7 +28,7 @@ Catégorie « Test FTP ». Le bilan donne la FTP estimée, et « Utiliser … W 
 | 2 × 8 min (55 min) | sans ERG | 90 % du meilleur des deux |
 | 1 h (1 h 30) | sans ERG | la moyenne |
 
-- **Rampe** : elle monte de 6 % de ta FTP par minute. Arrête de pédaler, ou laisse tomber la cadence sous 50 : le retour au calme commence tout seul. Si tu lâches avant 90 % de ta FTP réglée, passe-y avec « Bloc suivant ».
+- **Rampe** : elle monte de 6 % de ta FTP par minute. Arrête de pédaler, ou laisse tomber la cadence sous 50 (ta cadence de déclenchement dans « Réglages ») : le retour au calme commence tout seul, même si la protection anti-blocage est coupée. Si tu lâches avant 90 % de ta FTP réglée, passe-y avec « Bloc suivant ».
 - **Sans ERG** : le home trainer simule du plat, tu doses avec tes vitesses. La moyenne du bloc s'affiche sous la puissance.
 - Une pause pendant l'effort mesuré annule le résultat des tests sans ERG.
 - Ce sont des estimations, à quelques % près. Pour suivre tes progrès, refais toujours le même test.
@@ -47,12 +47,21 @@ Catégorie « Test FTP ». Le bilan donne la FTP estimée, et « Utiliser … W 
 ## Comportement
 
 - Arrêt du pédalage pendant 3 s : pause automatique. Tu repars en pédalant.
-- Cadence sous 50 pendant 4 s : la résistance est divisée par deux jusqu'à ce que tu repasses 65.
+- Cadence sous 50 pendant 4 s : la résistance est divisée par deux jusqu'à ce que tu repasses 65. Ces valeurs se changent dans « Réglages », et cette protection anti-blocage peut y être coupée. Le changement vaut pour la prochaine séance.
 - Changement de bloc : dans les 5 dernières secondes, le temps restant passe en jaune et la suite s'affiche avec un compte à rebours. Un bip sonne à 3, 2 et 1 s, aussi en mode mini. Il se coupe dans « Réglages ».
 - Capteur perdu : reconnexion en continu, sans toucher à l'autre capteur.
 - Activité enregistrée toutes les minutes en `.tcx` (Garmin Connect, Strava).
 
 Tout est dans `Documents\SimplyHomeRide` : `seances`, `activites`, `reglages.json`. Dans « Réglages », « Changer de dossier » lit les séances dans un autre dossier, sans les copier ; « Importer » copie alors dans celui-ci. Le dossier `Documents\Moulinette` des premières versions est repris au premier lancement.
+
+## Mises à jour
+
+Au démarrage, SimplyHomeRide demande à GitHub s'il existe une version plus récente. Si oui, l'accueil l'indique au-dessus de ta FTP.
+
+- **Application installée** : « Installer et relancer » télécharge la nouvelle version, l'installe et rouvre SimplyHomeRide. Tes réglages, séances et activités sont conservés.
+- **Version portable** : « Télécharger » ouvre la page de la version ; remplace l'ancien fichier par le nouveau.
+- Rien ne s'installe sans ton clic. Si tu démarres une séance pendant le téléchargement, l'installation est abandonnée : clique de nouveau après la séance.
+- La page « Quoi de neuf » s'ouvre au premier lancement d'une nouvelle version. Tu la retrouves dans « Réglages », où la recherche au démarrage peut aussi être coupée.
 
 ## Charge, calories et W/kg
 

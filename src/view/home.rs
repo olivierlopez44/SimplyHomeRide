@@ -1,5 +1,6 @@
 //! Accueil : séances, aperçu et capteurs.
 use super::*;
+use crate::update;
 use iced::widget::column;
 
 impl App {
@@ -138,8 +139,19 @@ impl App {
         if let Some(e) = &self.notice {
             right = right.push(text(e.clone()).size(15).color(HEART));
         }
+        let update = self.newer.as_ref().map(|u| {
+            let go = if update::installed() { "Installer et relancer" } else { "Télécharger" };
+            column![text(format!("Version {} disponible", u.version)).font(MEDIUM).size(16).color(POWER)]
+                .push(if self.downloading {
+                    Element::from(text("Téléchargement…").size(15).color(DIM))
+                } else {
+                    small(go, Msg::Update).into()
+                })
+                .spacing(7)
+        });
         let right = right
             .push(Space::new().height(Length::Fill))
+            .push(update)
             .push(
                 row![text(format!("FTP {:.0} W", self.set.ftp)).size(16)]
                     .push(self.per_kg(self.set.ftp).map(|v| text(v).size(16).color(DIM)))

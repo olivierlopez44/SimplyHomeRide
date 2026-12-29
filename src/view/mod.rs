@@ -2,6 +2,7 @@
 mod diag;
 mod done;
 mod home;
+mod news;
 mod ride;
 mod settings;
 
@@ -9,7 +10,7 @@ use crate::app::{App, Msg, FULL};
 use crate::ble::{self, Link, Role};
 use crate::charts::{Profile, Trend};
 use crate::library::{self, Sort, Span};
-use crate::session::{correction, Sample, Session, State};
+use crate::session::{correction, Guard, Sample, Session, State};
 use crate::store;
 use crate::style::*;
 use crate::workout;
@@ -21,6 +22,7 @@ use iced::{alignment, Alignment, Background, Border, Color, Element, Length};
 impl App {
     pub fn view(&self) -> Element<'_, Msg> {
         match &self.ride {
+            None if self.news => self.whats_new(),
             None if self.settings => self.settings(),
             None => self.diag.as_ref().map_or_else(|| self.home(), |d| self.diagnostic(d)),
             Some(r) if self.mini => self.mini_view(r),

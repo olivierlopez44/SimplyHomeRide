@@ -10,6 +10,7 @@ mod proto;
 mod session;
 mod store;
 mod style;
+mod update;
 mod view;
 mod wifi;
 mod workout;
