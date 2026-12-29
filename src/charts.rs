@@ -127,7 +127,7 @@ fn curve(
     x: &dyn Fn(f32) -> f32,
     y: &dyn Fn(f32) -> f32,
     max_gap: f32,
-    c: Color,
+    style: impl Into<canvas::Style>,
     width: f32,
 ) {
     let path = Path::new(|b| {
@@ -146,7 +146,7 @@ fn curve(
             }
         }
     });
-    f.stroke(&path, Stroke { line_cap: LineCap::Round, line_join: LineJoin::Round, ..Stroke::default().with_color(c).with_width(width) });
+    f.stroke(&path, Stroke { style: style.into(), line_cap: LineCap::Round, line_join: LineJoin::Round, ..Stroke::default().with_width(width) });
 }
 
 /// Courbe glissante d'un capteur sur les dernières minutes.
@@ -161,6 +161,10 @@ pub struct Trend<'a> {
     pub window: f32,
     /// étendue minimale de l'échelle
     pub span: f32,
+    /// Repères bas et haut, toujours visibles ; sans eux, trois lignes suivent l'échelle.
+    pub limits: Option<(f32, f32)>,
+    /// FC max : la courbe prend la couleur des zones cardiaques.
+    pub hr_max: Option<f32>,
 }
 
 impl<M> canvas::Program<M> for Trend<'_> {
@@ -179,9 +183,12 @@ impl<M> canvas::Program<M> for Trend<'_> {
         let part = &self.samples[i..];
         let vals: Vec<f32> = part.iter().filter_map(self.get).collect();
         let others: Vec<f32> = self.other.map_or(vec![], |g| part.iter().filter_map(g).collect());
-        let (mut lo, mut hi) = vals.iter().chain(&others).fold((f32::MAX, f32::MIN), |(a, z), v| (a.min(*v), z.max(*v)));
+        let bounds: Vec<f32> = self.limits.map_or(vec![], |(a, z)| vec![a, z]);
+        let (mut lo, mut hi) = vals.iter().chain(&others).chain(&bounds).fold((f32::MAX, f32::MIN), |(a, z), v| (a.min(*v), z.max(*v)));
         if vals.is_empty() {
-            (lo, hi) = (0.0, self.span);
+            if bounds.is_empty() {
+                (lo, hi) = (0.0, self.span);
+            }
             label(&mut f, "en attente de mesures", Point::new(w / 2.0, head + h / 2.0), alpha(DIM, 0.7), 14.0, alignment::Horizontal::Center, alignment::Vertical::Center);
         } else {
             let mean = vals.iter().sum::<f32>() / vals.len() as f32;
@@ -193,7 +200,11 @@ impl<M> canvas::Program<M> for Trend<'_> {
         hi = lo + 2.0 * half;
         let x = |t: f32| (t - from) / self.window * w;
         let y = |v: f32| head + h - (v - lo) / (hi - lo) * (h - 6.0) - 3.0;
-        for k in 0..3 {
+        for v in &bounds {
+            f.stroke(&Path::line(Point::new(0.0, y(*v)), Point::new(w, y(*v))), Stroke::default().with_color(alpha(DIM, 0.6)).with_width(1.0));
+            label(&mut f, &format!("{v:.0}"), Point::new(b.width, y(*v)), INK, 13.0, alignment::Horizontal::Right, alignment::Vertical::Center);
+        }
+        for k in 0..if bounds.is_empty() { 3 } else { 0 } {
             let v = lo + (hi - lo) * k as f32 / 2.0;
             f.stroke(&Path::line(Point::new(0.0, y(v)), Point::new(w, y(v))), Stroke::default().with_color(FAINT).with_width(1.0));
             let va = [alignment::Vertical::Bottom, alignment::Vertical::Center, alignment::Vertical::Top][k];
@@ -202,7 +213,16 @@ impl<M> canvas::Program<M> for Trend<'_> {
         if let Some(g) = self.other.filter(|_| !vals.is_empty()) {
             curve(&mut f, part.iter().map(|s| (s.wall, g(s))), &x, &y, 5.0, METER, 2.0);
         }
-        curve(&mut f, part.iter().map(|s| (s.wall, (self.get)(s))), &x, &y, 5.0, self.color, 2.0);
+        let style = self.hr_max.map_or(canvas::Style::from(self.color), |m| {
+            // de 50 à 100 % de la FC max ; deux arrêts au même endroit se remplaceraient, d'où le léger écart
+            let g = canvas::gradient::Linear::new(Point::new(0.0, y(m * 0.5)), Point::new(0.0, y(m)));
+            let g = [0.6, 0.7, 0.8, 0.9].into_iter().fold(g, |g, z| {
+                let at = (z - 0.5) * 2.0;
+                g.add_stop(at - 0.005, heart_zone(z - 0.01)).add_stop(at + 0.005, heart_zone(z + 0.01))
+            });
+            canvas::Gradient::from(g).into()
+        });
+        curve(&mut f, part.iter().map(|s| (s.wall, (self.get)(s))), &x, &y, 5.0, style, 2.0);
         vec![f.into_geometry()]
     }
 }

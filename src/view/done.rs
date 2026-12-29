@@ -15,6 +15,7 @@ impl App {
         } else {
             "Trop court, rien n’a été enregistré.".into()
         };
+        let hr_max = store::new_hr_max(s.hr_max, self.set.hr_max, r.workout.test.is_some()).filter(|_| !self.demo);
         let meter = s.meter.map(|(m, t)| fact("Capteur moy.", versus(m, Some(t))));
         container(
             column![
@@ -40,6 +41,7 @@ impl App {
             ]
             .push(self.comparing.then(|| comparison(&r.levels())))
             .push(r.workout.test.map(|t| self.ftp_test(t.factor, r.estimate())))
+            .push(hr_max.map(|h| small(format!("Utiliser {h:.0} bpm comme FC max"), Msg::HrMax(format!("{h:.0}")))))
             .extend([
                 canvas(Profile { steps: &r.workout.steps, ftp: r.ftp, bias: r.bias, samples: &r.samples, pos: None, axes: true })
                     .width(Length::Fill)

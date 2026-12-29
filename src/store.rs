@@ -10,6 +10,8 @@ pub struct Settings {
     pub ftp: f32,
     /// Facultatif, en kg : sert seulement à afficher les W/kg.
     pub weight: Option<f32>,
+    /// Facultative, en bpm : repères et couleurs du cardio.
+    pub hr_max: Option<f32>,
     pub trainer: Option<Device>,
     pub heart: Option<Device>,
     pub meter: Option<Device>,
@@ -21,11 +23,24 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { ftp: 250.0, weight: None, trainer: None, heart: None, meter: None, secours: None, seances: None }
+        Settings { ftp: 250.0, weight: None, hr_max: None, trainer: None, heart: None, meter: None, secours: None, seances: None }
     }
 }
 
 const WEIGHTS: std::ops::RangeInclusive<f32> = 30.0..=250.0;
+
+const HR_MAX: std::ops::RangeInclusive<f32> = 100.0..=230.0;
+
+/// FC max saisie ; rien si elle est vide ou invraisemblable.
+pub fn parse_hr_max(s: &str) -> Option<f32> {
+    s.parse().ok().filter(|h| HR_MAX.contains(h))
+}
+
+/// FC max à proposer après une séance : un record si elle est déjà réglée, sinon seulement
+/// après un test, car une séance facile donnerait une valeur bien trop basse.
+pub fn new_hr_max(seen: Option<f32>, set: Option<f32>, test: bool) -> Option<f32> {
+    seen.filter(|s| HR_MAX.contains(s) && set.map_or(test, |m| *s > m))
+}
 
 /// Poids saisi, avec une virgule ou un point ; rien s'il est vide ou invraisemblable.
 pub fn parse_weight(s: &str) -> Option<f32> {
@@ -65,6 +80,7 @@ impl Settings {
             s.ftp = 250.0;
         }
         s.weight = s.weight.filter(|w| WEIGHTS.contains(w));
+        s.hr_max = s.hr_max.filter(|h| HR_MAX.contains(h));
         s
     }
     /// Dans l'ordre de `ble::ROLES`.
@@ -161,6 +177,19 @@ mod tests {
         // réglages d'une version précédente, sans poids
         let s: Settings = serde_json::from_str(r#"{"ftp":210.0}"#).unwrap();
         assert_eq!((s.ftp, s.weight), (210.0, None));
+    }
+
+    #[test]
+    fn fc_max() {
+        assert_eq!([parse_hr_max("185"), parse_hr_max("18"), parse_hr_max("")], [Some(185.0), None, None]);
+        // déjà réglée : seul un record est proposé
+        assert_eq!(new_hr_max(Some(188.0), Some(185.0), false), Some(188.0));
+        assert_eq!(new_hr_max(Some(185.0), Some(185.0), true), None);
+        // jamais réglée : seulement après un test
+        assert_eq!(new_hr_max(Some(150.0), None, false), None);
+        assert_eq!(new_hr_max(Some(182.0), None, true), Some(182.0));
+        // parasite de la ceinture
+        assert_eq!(new_hr_max(Some(240.0), Some(185.0), false), None);
     }
 
     #[test]

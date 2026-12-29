@@ -166,6 +166,15 @@ impl App {
                 .align_y(Alignment::Center),
             )
             .push(
+                row![
+                    text("FC max").size(16).color(DIM),
+                    text_input("facultatif", &self.hr_max_text).on_input(Msg::HrMax).size(18).width(90).align_x(alignment::Horizontal::Right),
+                    text("bpm").size(16).color(DIM),
+                ]
+                .spacing(10)
+                .align_y(Alignment::Center),
+            )
+            .push(
                 row![small(if self.demo { "Quitter la démo" } else { "Mode démo" }, Msg::Demo), small("Diagnostic", Msg::Diag)]
                     .spacing(6),
             );

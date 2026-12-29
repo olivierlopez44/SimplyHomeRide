@@ -9,6 +9,7 @@ use crate::ble::{self, Link, Role};
 use crate::charts::{Profile, Trend};
 use crate::library::{self, Sort, Span};
 use crate::session::{correction, Sample, Session, State};
+use crate::store;
 use crate::style::*;
 use crate::workout;
 use iced::widget::{
@@ -29,6 +30,11 @@ impl App {
     /// Puissance rapportée au poids, s'il est renseigné.
     fn per_kg(&self, watts: f32) -> Option<String> {
         self.set.weight.map(|kg| format!("{:.1} W/kg", watts / kg).replace('.', ","))
+    }
+
+    /// Couleur de la zone cardiaque, ou celle du cardio sans FC max.
+    fn hr_color(&self, hr: Option<f32>) -> Color {
+        hr.zip(self.set.hr_max).map_or(HEART, |(h, max)| heart_zone(h / max))
     }
 }
 

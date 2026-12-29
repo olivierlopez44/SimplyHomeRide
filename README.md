@@ -21,6 +21,7 @@
 - **Protection anti-blocage** : la résistance s'allège quand la cadence s'effondre.
 - **Deuxième source de puissance** : un capteur (pédales, manivelle…) s'affiche à côté du home trainer, avec l'écart et les deux courbes sur le même graphique. L'ERG reste toujours réglé sur le home trainer.
 - **Charge et calories** : TSS et kcal en direct et dans le bilan, W/kg si tu indiques ton poids.
+- **Zones cardiaques** : la couleur du cardio suit ton effort si tu indiques ta FC max, avec des repères bas et haut sur les courbes de cardio et de cadence.
 - **Diagnostic des capteurs** : les appareils de sport à portée en Bluetooth, Wi-Fi et ANT+, avec leurs valeurs en direct.
 - **Tests FTP** : rampe en ERG, 20 min, 2 × 8 min ou 1 h sans ERG, avec la FTP calculée dans le bilan.
 - **Bibliothèque de 37 séances**, de 40 min à 2 h : endurance, seuil, PMA, puissance, cadence, montagne, triathlon. Filtres par catégorie et durée, tri par durée, charge ou intensité.

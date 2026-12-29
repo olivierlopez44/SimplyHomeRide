@@ -29,6 +29,7 @@ pub enum Msg {
     Reload,
     Ftp(String),
     Weight(String),
+    HrMax(String),
     Sensor(Role, Option<Device>),
     Demo,
     Diag,
@@ -94,6 +95,7 @@ pub struct App {
     pub set: Settings,
     pub ftp_text: String,
     pub weight_text: String,
+    pub hr_max_text: String,
     pub list: Vec<Entry>,
     pub filter: Filter,
     pub picked: usize,
@@ -142,6 +144,7 @@ impl App {
         let mut app = App {
             ftp_text: format!("{:.0}", set.ftp),
             weight_text: set.weight.map_or(String::new(), |w| w.to_string().replace('.', ",")),
+            hr_max_text: set.hr_max.map_or(String::new(), |h| format!("{h:.0}")),
             list: library::read(&set.folder()),
             filter: Filter::default(),
             picked: 0,
@@ -479,6 +482,11 @@ impl App {
             Msg::Weight(s) => {
                 self.weight_text = s.chars().filter(|c| c.is_ascii_digit() || [',', '.'].contains(c)).take(5).collect();
                 self.set.weight = store::parse_weight(&self.weight_text);
+                self.set.save();
+            }
+            Msg::HrMax(s) => {
+                self.hr_max_text = s.chars().filter(char::is_ascii_digit).take(3).collect();
+                self.set.hr_max = store::parse_hr_max(&self.hr_max_text);
                 self.set.save();
             }
             Msg::Sensor(r, d) => {

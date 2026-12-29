@@ -86,7 +86,7 @@ impl App {
             ),
             cell(
                 "Cardio",
-                big(num(live.hr), "bpm", 72.0, HEART).into(),
+                big(num(live.hr), "bpm", 72.0, self.hr_color(live.hr)).into(),
                 r.samples.iter().filter_map(|s| s.live.hr).reduce(f32::max).map_or(String::new(), |m| format!("max {m:.0}")),
                 3
             ),
@@ -110,8 +110,11 @@ impl App {
         let load = format!("{:.0} TSS · {:.0} kcal", sum.tss, sum.kj);
         let meter: Option<fn(&Sample) -> Option<f32>> =
             r.samples.iter().any(|s| s.live.meter.is_some()).then_some(|s| s.live.meter);
-        let trend = |title, unit, get: fn(&Sample) -> Option<f32>, other, color, span| {
-            canvas(Trend { title, unit, samples: &r.samples, get, other, color, window: 300.0, span })
+        let hr_max = self.set.hr_max;
+        // la cible du bloc à ± 5, sinon une plage de pédalage courante
+        let cadence = step.cadence.map_or((80.0, 100.0), |c| (c as f32 - 5.0, c as f32 + 5.0));
+        let trend = |title, unit, get: fn(&Sample) -> Option<f32>, other, color, span, limits, hr_max| {
+            canvas(Trend { title, unit, samples: &r.samples, get, other, color, window: 300.0, span, limits, hr_max })
                 .width(Length::Fill)
                 .height(Length::Fill)
         };
@@ -166,9 +169,9 @@ impl App {
                     .width(Length::Fill)
                     .height(Length::FillPortion(5)),
                 row![
-                    trend(if meter.is_some() { "Puissance, 5 min (violet : capteur)" } else { "Puissance, 5 min" }, "W", |s| s.live.power, meter, POWER, 60.0),
-                    trend("Cardio, 5 min", "bpm", |s| s.live.hr, None, HEART, 30.0),
-                    trend("Cadence, 5 min", "tr/min", |s| s.live.cadence, None, CADENCE, 30.0),
+                    trend(if meter.is_some() { "Puissance, 5 min (violet : capteur)" } else { "Puissance, 5 min" }, "W", |s| s.live.power, meter, POWER, 60.0, None, None),
+                    trend("Cardio, 5 min", "bpm", |s| s.live.hr, None, HEART, 30.0, hr_max.map(|m| (m * 0.6, m)), hr_max),
+                    trend("Cadence, 5 min", "tr/min", |s| s.live.cadence, None, CADENCE, 30.0, Some(cadence), None),
                 ]
                 .spacing(30)
                 .height(Length::FillPortion(4)),
@@ -207,7 +210,7 @@ impl App {
                 98.0
             ),
             num_w(if done { "Fini".into() } else { clock(r.workout.steps[i].dur - t) }, next, INK, 126.0),
-            num_w(num(live.hr), "bpm".into(), HEART, 72.0),
+            num_w(num(live.hr), "bpm".into(), self.hr_color(live.hr), 72.0),
             num_w(num(live.cadence), "tr/min".into(), CADENCE, 72.0),
             Space::new().width(Length::Fill),
             column![

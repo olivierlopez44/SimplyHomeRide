@@ -35,6 +35,17 @@ pub fn zone(f: f32) -> Color {
     })
 }
 
+/// Couleur de zone cardiaque pour une fraction de la FC max.
+pub fn heart_zone(f: f32) -> Color {
+    match f {
+        f if f < 0.6 => DIM,
+        f if f < 0.7 => rgb(0x3F8FC9),
+        f if f < 0.8 => rgb(0x46A872),
+        f if f < 0.9 => rgb(0xD9A93A),
+        _ => HEART,
+    }
+}
+
 pub fn alpha(c: Color, a: f32) -> Color {
     Color { a, ..c }
 }

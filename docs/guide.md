@@ -5,7 +5,7 @@
 1. Ferme MyWhoosh, My E-Training et toute autre appli reliée au home trainer ou à la ceinture.
 2. Lance `simplyhomeride.exe`, donne un coup de pédale, mets la ceinture.
 3. Dans « Capteurs », clique sur ton home trainer puis sur ta ceinture. Ils sont mémorisés. Un home trainer Wi-Fi « Direct Connect » est proposé deux fois, « (Bluetooth) » et « (Wi-Fi) » : prends l'un ou l'autre. « Changer » permet de revenir sur ce choix.
-4. Règle ta FTP et, si tu veux voir les W/kg, ton poids. Choisis une séance, « Démarrer », puis pédale : le chrono part tout seul.
+4. Règle ta FTP et, si tu veux, ton poids (pour les W/kg) et ta FC max (pour les zones cardiaques). Choisis une séance, « Démarrer », puis pédale : le chrono part tout seul.
 
 « Mode démo » simule un home trainer, un cardio et un capteur de puissance.
 
@@ -58,6 +58,15 @@ Tout est dans `Documents\SimplyHomeRide` : `seances`, `activites`, `reglages.jso
 - **Charge (TSS)** et **calories** s'affichent pendant la séance et dans le bilan. La charge dépend de ta FTP : garde-la à jour.
 - Les calories sont estimées à partir du travail fourni sur les pédales : 1 kJ ≈ 1 kcal, pour un rendement du corps d'environ 24 %. Le poids n'entre pas dans le calcul.
 - **W/kg** : affichés à côté de la FTP, sous la puissance en séance et dans le bilan, si tu as indiqué ton poids. Vide la case pour les masquer.
+
+## Cardio et cadence
+
+Les courbes des 5 dernières minutes ont un repère bas et un repère haut.
+
+- **Cadence** : la cible du bloc à ± 5 tr/min, ou 80 et 100 tr/min quand le bloc n'en donne pas.
+- **Cardio** : 60 % et 100 % de ta FC max. Le chiffre et la courbe changent de couleur à l'approche du maximum : gris sous 60 %, bleu dès 60 %, vert dès 70 %, jaune dès 80 %, rouge dès 90 %. Sans FC max, le cardio reste rouge et l'échelle suit les mesures.
+
+Pour trouver ta **FC max**, le plus fiable est la valeur la plus haute vue sur un effort à fond, par exemple la rampe des tests FTP. À défaut, pars de 208 − 0,7 × ton âge : c'est une moyenne, l'écart peut dépasser 10 bpm. Le bilan propose de mettre à jour le réglage après un test, si tu n'en as pas, ou quand une séance le dépasse. Refuse si le pic vient d'un parasite de la ceinture.
 
 ## Deuxième source de puissance
 
