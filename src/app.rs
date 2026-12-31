@@ -5,6 +5,7 @@ use crate::library::{self, Entry, Filter, Sort, Span};
 use crate::proto::{BikeData, Target};
 use crate::session::{Guard, Live, Session, State};
 use crate::store::{self, Settings};
+use crate::style::Look;
 use crate::update::{self, Update};
 use crate::workout::{self, Workout};
 use iced::{event, keyboard, time, window, Size, Subscription, Task};
@@ -31,6 +32,7 @@ pub enum Msg {
     Ftp(String),
     Weight(String),
     HrMax(String),
+    Look(Look),
     Beep(bool),
     Guard(Guard),
     Updates(bool),
@@ -158,6 +160,7 @@ fn with_window(f: impl Fn(window::Id) -> Task<Msg> + Send + 'static) -> Task<Msg
 impl App {
     pub fn new() -> (Self, Task<Msg>) {
         let mut set = Settings::load();
+        set.look.apply();
         let news = set.version.as_deref() != Some(update::VERSION);
         if news {
             set.version = Some(update::VERSION.into());
@@ -524,6 +527,11 @@ impl App {
             Msg::HrMax(s) => {
                 self.hr_max_text = s.chars().filter(char::is_ascii_digit).take(3).collect();
                 self.set.hr_max = store::parse_hr_max(&self.hr_max_text);
+                self.set.save();
+            }
+            Msg::Look(l) => {
+                l.apply();
+                self.set.look = l;
                 self.set.save();
             }
             Msg::Beep(on) => {

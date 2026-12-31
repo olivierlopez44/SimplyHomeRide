@@ -20,7 +20,7 @@ impl App {
         container(
             column![
                 text(if r.pos >= r.workout.total() { "Séance terminée" } else { "Séance arrêtée" }).font(BOLD).size(38),
-                text(&r.workout.name).size(20).color(DIM),
+                text(&r.workout.name).size(20).color(theme().dim),
                 row![
                     fact("Temps pédalé", clock(s.secs)),
                     fact("Puissance moy.", format!("{:.0} W", s.power)),
@@ -47,7 +47,7 @@ impl App {
                     .width(Length::Fill)
                     .height(Length::Fill)
                     .into(),
-                text(saved).size(16).color(DIM).into(),
+                text(saved).size(16).color(theme().dim).into(),
                 row![
                     button(text("Retour aux séances").font(MEDIUM).size(17)).padding([11, 24]).style(primary).on_press(Msg::Home),
                     small("Ouvrir le dossier", Msg::OpenFolder),
@@ -65,15 +65,15 @@ impl App {
     /// FTP estimée par un test, à appliquer d'un clic.
     fn ftp_test(&self, factor: f32, result: Option<(f32, f32)>) -> Element<'_, Msg> {
         let Some((best, ftp)) = result else {
-            return text("Pas d’estimation de FTP : l’effort mesuré est trop court ou a été interrompu.").size(17).color(HEART).into();
+            return text("Pas d’estimation de FTP : l’effort mesuré est trop court ou a été interrompu.").size(17).color(theme().heart).into();
         };
         let now = self.set.ftp;
         // Une démo ne change pas les réglages.
         let apply = (ftp != now && !self.demo && (50.0..=600.0).contains(&ftp))
             .then(|| small(format!("Utiliser {ftp:.0} W"), Msg::Ftp(format!("{ftp:.0}"))));
         row![
-            text(format!("FTP estimée : {ftp:.0} W")).font(MEDIUM).size(23).color(POWER),
-            text(format!("{:.0} % de {best:.0} W · FTP réglée : {now:.0} W", factor * 100.0)).size(17).color(DIM),
+            text(format!("FTP estimée : {ftp:.0} W")).font(MEDIUM).size(23).color(theme().power),
+            text(format!("{:.0} % de {best:.0} W · FTP réglée : {now:.0} W", factor * 100.0)).size(17).color(theme().dim),
         ]
         .push(apply)
         .spacing(20)
@@ -85,10 +85,10 @@ impl App {
 /// Écart à chaque palier, puis la correction à saisir dans l'appli du capteur.
 fn comparison<'a>(levels: &[(f32, f32)]) -> Element<'a, Msg> {
     let Some((c, spread)) = correction(levels) else {
-        return text("Comparaison impossible : aucun palier n’a au moins une minute de mesures des deux appareils.").size(17).color(HEART).into();
+        return text("Comparaison impossible : aucun palier n’a au moins une minute de mesures des deux appareils.").size(17).color(theme().heart).into();
     };
     let steps = levels.iter().map(|(p, m)| {
-        column![text(format!("Home trainer {p:.0} W")).size(15).color(DIM), text(versus(*m, Some(*p))).font(MEDIUM).size(23).color(METER)]
+        column![text(format!("Home trainer {p:.0} W")).size(15).color(theme().dim), text(versus(*m, Some(*p))).font(MEDIUM).size(23).color(theme().meter)]
             .spacing(2)
             .into()
     });
@@ -98,13 +98,13 @@ fn comparison<'a>(levels: &[(f32, f32)]) -> Element<'a, Msg> {
     ]
     .spacing(12);
     if levels.len() < 4 {
-        out = out.push(text(format!("Mesuré sur {} palier(s) sur 4 : à confirmer.", levels.len())).size(16).color(POWER));
+        out = out.push(text(format!("Mesuré sur {} palier(s) sur 4 : à confirmer.", levels.len())).size(16).color(theme().power));
     }
     if spread > 4.0 {
         out = out.push(
             text(format!("L’écart varie de {spread:.0} points selon le palier : une seule correction restera approximative."))
                 .size(16)
-                .color(POWER),
+                .color(theme().power),
         );
     }
     out.into()

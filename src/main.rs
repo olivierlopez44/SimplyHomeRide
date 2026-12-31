@@ -26,7 +26,7 @@ fn main() -> iced::Result {
         .theme(|_: &App| {
             Theme::custom(
                 "SimplyHomeRide",
-                iced::theme::Palette { background: BG, text: INK, primary: POWER, success: OK, warning: POWER, danger: HEART },
+                iced::theme::Palette { background: theme().bg, text: theme().ink, primary: theme().power, success: theme().ok, warning: theme().power, danger: theme().heart },
             )
         })
         .font(include_bytes!("../assets/fonts/IBMPlexSansCondensed_400Regular.ttf").as_slice())

@@ -9,15 +9,15 @@ impl App {
         let line = |name: String, kind: &'a str, info: String, v: BikeData, c: Color| {
             let v = values(&v);
             column![text(name).font(MEDIUM).size(17).color(c), text(kind).size(15).color(c)]
-                .push((!v.is_empty()).then(|| text(v).font(BOLD).size(22).color(CADENCE)))
-                .push((!info.is_empty()).then(|| text(info).size(14).color(DIM)))
+                .push((!v.is_empty()).then(|| text(v).font(BOLD).size(22).color(theme().cadence)))
+                .push((!info.is_empty()).then(|| text(info).size(14).color(theme().dim)))
                 .spacing(3)
         };
         let block = |radio: Radio, title: &'static str, empty: &'static str| {
             let (state, col) = match &d.states[radio as usize] {
-                None => ("Démarrage…", DIM),
-                Some(Ok(())) => ("À l’écoute", OK),
-                Some(Err(e)) => (e.as_str(), POWER),
+                None => ("Démarrage…", theme().dim),
+                Some(Ok(())) => ("À l’écoute", theme().ok),
+                Some(Err(e)) => (e.as_str(), theme().power),
             };
             let mut list = Column::new().spacing(14);
             let mut any = false;
@@ -42,7 +42,7 @@ impl App {
                     Role::Heart => BikeData { hr: x.strap.get(), ..Default::default() },
                     Role::Meter => BikeData { power: x.meter.get(), ..Default::default() },
                 };
-                list = list.push(line(s.name.clone(), kind, "relié à SimplyHomeRide".into(), v, OK));
+                list = list.push(line(s.name.clone(), kind, "relié à SimplyHomeRide".into(), v, theme().ok));
             }
             for e in d.seen.iter().filter(|e| e.seen.radio == radio && !ours.iter().any(|o| o.1.id == e.seen.id)) {
                 any = true;
@@ -50,10 +50,10 @@ impl App {
                 let age = s.at.elapsed().as_secs();
                 let waiting = e.reading() && values(&v).is_empty();
                 let (info, col) = match &e.error {
-                    Some(why) => (why.clone(), INK),
-                    None if waiting => ("Lecture en cours, en attente d’une mesure…".into(), INK),
-                    None if age < 10 => (s.info.clone(), INK),
-                    None => (format!("vu il y a {age} s"), DIM),
+                    Some(why) => (why.clone(), theme().ink),
+                    None if waiting => ("Lecture en cours, en attente d’une mesure…".into(), theme().ink),
+                    None if age < 10 => (s.info.clone(), theme().ink),
+                    None => (format!("vu il y a {age} s"), theme().dim),
                 };
                 let mut l = line(s.name.clone(), &s.kind, info, v, col);
                 // L'ANT+ diffuse ses valeurs à tous : rien à demander.
@@ -64,7 +64,7 @@ impl App {
                 list = list.push(l);
             }
             if !any {
-                list = list.push(text(empty).size(15).color(DIM));
+                list = list.push(text(empty).size(15).color(theme().dim));
             }
             container(
                 column![text(title).font(BOLD).size(20), text(state).size(15).color(col), scrollable(list.width(Length::Fill)).height(Length::Fill)]
@@ -82,7 +82,7 @@ impl App {
                     small("Retour", Msg::Diag),
                 ]
                 .align_y(Alignment::Center),
-                text("Appareils de sport à portée. Donne un coup de pédale et mets la ceinture pour les réveiller. « Voir les valeurs » s’y connecte le temps de la lecture.").size(16).color(DIM),
+                text("Appareils de sport à portée. Donne un coup de pédale et mets la ceinture pour les réveiller. « Voir les valeurs » s’y connecte le temps de la lecture.").size(16).color(theme().dim),
                 row![
                     block(
                         Radio::Ble,

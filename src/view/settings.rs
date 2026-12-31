@@ -8,7 +8,7 @@ impl App {
         let number = |hint: &'static str, value: &str, msg: fn(String) -> Msg, unit: &'static str| {
             row![
                 text_input(hint, value).on_input(msg).size(18).width(100).align_x(alignment::Horizontal::Right),
-                text(unit).size(16).color(DIM),
+                text(unit).size(16).color(theme().dim),
             ]
             .spacing(10)
             .align_y(Alignment::Center)
@@ -68,6 +68,14 @@ impl App {
                                     number("facultatif", &self.hr_max_text, Msg::HrMax, "bpm"),
                                 ),
                             ],
+                        ),
+                        section(
+                            "Affichage",
+                            [line(
+                                "Thème",
+                                "Noir : le plus contrasté, pour lire de loin.",
+                                pick_list(Look::LIST, Some(self.set.look), Msg::Look).width(150).text_size(16),
+                            )],
                         ),
                         section(
                             "Pendant la séance",
@@ -130,7 +138,7 @@ fn steps<'a>(value: String, less: Guard, more: Guard) -> Element<'a, Msg> {
 /// Un réglage : son nom et son explication à gauche, de quoi le changer à droite.
 fn line<'a>(name: &'a str, hint: impl text::IntoFragment<'a>, control: impl Into<Element<'a, Msg>>) -> Element<'a, Msg> {
     row![
-        column![text(name).font(MEDIUM).size(17), text(hint).size(15).color(DIM).wrapping(text::Wrapping::WordOrGlyph)]
+        column![text(name).font(MEDIUM).size(17), text(hint).size(15).color(theme().dim).wrapping(text::Wrapping::WordOrGlyph)]
             .spacing(3)
             .width(Length::Fill),
         container(control).width(230),

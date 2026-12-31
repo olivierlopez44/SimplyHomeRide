@@ -47,7 +47,7 @@ impl<M> canvas::Program<M> for Profile<'_> {
                     let (a, c) = (s.watts(0.0, self.ftp).unwrap() * self.bias, s.watts(1.0, self.ftp).unwrap() * self.bias);
                     (a, c, zone((a + c) / 2.0 / self.ftp))
                 }
-                Kind::Free => (self.ftp * 0.5, self.ftp * 0.5, FAINT),
+                Kind::Free => (self.ftp * 0.5, self.ftp * 0.5, theme().faint),
             };
             let shape = Path::new(|p| {
                 p.move_to(Point::new(x0, h));
@@ -63,14 +63,14 @@ impl<M> canvas::Program<M> for Profile<'_> {
         if self.axes {
             let yf = y(self.ftp);
             let line = Path::line(Point::new(left, yf), Point::new(b.width, yf));
-            f.stroke(&line, Stroke::default().with_color(alpha(INK, 0.35)).with_width(1.0));
-            label(&mut f, "FTP", Point::new(0.0, yf), DIM, 13.0, alignment::Horizontal::Left, alignment::Vertical::Center);
+            f.stroke(&line, Stroke::default().with_color(alpha(theme().ink, 0.35)).with_width(1.0));
+            label(&mut f, "FTP", Point::new(0.0, yf), theme().dim, 13.0, alignment::Horizontal::Left, alignment::Vertical::Center);
             let step = [300.0, 600.0, 900.0, 1200.0, 1800.0, 3600.0].into_iter().find(|s| total / s <= 9.0).unwrap_or(7200.0);
             let mut m = 0.0;
             while m <= total {
                 let al = if m == 0.0 { alignment::Horizontal::Left } else { alignment::Horizontal::Center };
                 if x(m) < b.width - 14.0 {
-                    label(&mut f, &format!("{:.0}′", m / 60.0), Point::new(x(m), h + 4.0), DIM, 13.0, al, alignment::Vertical::Top);
+                    label(&mut f, &format!("{:.0}′", m / 60.0), Point::new(x(m), h + 4.0), theme().dim, 13.0, al, alignment::Vertical::Top);
                 }
                 m += step;
             }
@@ -80,8 +80,8 @@ impl<M> canvas::Program<M> for Profile<'_> {
         let meter = self.samples.iter().any(|s| s.live.meter.is_some());
         if meter && self.axes {
             let (right, top) = (alignment::Horizontal::Right, alignment::Vertical::Top);
-            label(&mut f, "— capteur", Point::new(b.width, 0.0), METER, 14.0, right, top);
-            label(&mut f, "— home trainer", Point::new(b.width - 72.0, 0.0), INK, 14.0, right, top);
+            label(&mut f, "— capteur", Point::new(b.width, 0.0), theme().meter, 14.0, right, top);
+            label(&mut f, "— home trainer", Point::new(b.width - 72.0, 0.0), theme().ink, 14.0, right, top);
         }
         if self.samples.len() > 1 {
             // au plus un point par pixel : la courbe reste légère sur une longue sortie
@@ -91,17 +91,17 @@ impl<M> canvas::Program<M> for Profile<'_> {
                     let v: Vec<f32> = c.iter().filter_map(|s| s.live.meter).collect();
                     (c[0].pos, (!v.is_empty()).then(|| v.iter().sum::<f32>() / v.len() as f32))
                 });
-                curve(&mut f, pts, &x, &y, 8.0 * stride as f32, METER, 1.6);
+                curve(&mut f, pts, &x, &y, 8.0 * stride as f32, theme().meter, 1.6);
             }
             let pts = self.samples.chunks(stride).map(|c| {
                 let p = c.iter().map(|s| s.live.power.unwrap_or(0.0)).sum::<f32>() / c.len() as f32;
                 (c[0].pos, Some(p))
             });
-            curve(&mut f, pts, &x, &y, 8.0 * stride as f32, INK, 1.4);
+            curve(&mut f, pts, &x, &y, 8.0 * stride as f32, theme().ink, 1.4);
         }
         if let Some(p) = self.pos {
             let px = x(p).clamp(left + 1.0, b.width - 1.0);
-            f.stroke(&Path::line(Point::new(px, 0.0), Point::new(px, h)), Stroke::default().with_color(INK).with_width(2.0));
+            f.stroke(&Path::line(Point::new(px, 0.0), Point::new(px, h)), Stroke::default().with_color(theme().ink).with_width(2.0));
         }
         vec![f.into_geometry()]
     }
@@ -172,7 +172,7 @@ impl<M> canvas::Program<M> for Trend<'_> {
         let mut f = Frame::new(r, b.size());
         let (head, right) = (24.0, 38.0);
         let (w, h) = (b.width - right, b.height - head);
-        label(&mut f, self.title, Point::ORIGIN, DIM, 14.0, alignment::Horizontal::Left, alignment::Vertical::Top);
+        label(&mut f, self.title, Point::ORIGIN, theme().dim, 14.0, alignment::Horizontal::Left, alignment::Vertical::Top);
         if w < 10.0 || h < 10.0 {
             return vec![f.into_geometry()];
         }
@@ -188,7 +188,7 @@ impl<M> canvas::Program<M> for Trend<'_> {
             if bounds.is_empty() {
                 (lo, hi) = (0.0, self.span);
             }
-            label(&mut f, "en attente de mesures", Point::new(w / 2.0, head + h / 2.0), alpha(DIM, 0.7), 14.0, alignment::Horizontal::Center, alignment::Vertical::Center);
+            label(&mut f, "en attente de mesures", Point::new(w / 2.0, head + h / 2.0), alpha(theme().dim, 0.7), 14.0, alignment::Horizontal::Center, alignment::Vertical::Center);
         }
         let mid = (lo + hi) / 2.0;
         let half = ((hi - lo) / 2.0 * 1.1).max(self.span / 2.0);
@@ -197,17 +197,17 @@ impl<M> canvas::Program<M> for Trend<'_> {
         let x = |t: f32| (t - from) / self.window * w;
         let y = |v: f32| head + h - (v - lo) / (hi - lo) * (h - 6.0) - 3.0;
         for v in &bounds {
-            f.stroke(&Path::line(Point::new(0.0, y(*v)), Point::new(w, y(*v))), Stroke::default().with_color(alpha(DIM, 0.6)).with_width(1.0));
-            label(&mut f, &format!("{v:.0}"), Point::new(b.width, y(*v)), INK, 13.0, alignment::Horizontal::Right, alignment::Vertical::Center);
+            f.stroke(&Path::line(Point::new(0.0, y(*v)), Point::new(w, y(*v))), Stroke::default().with_color(alpha(theme().dim, 0.6)).with_width(1.0));
+            label(&mut f, &format!("{v:.0}"), Point::new(b.width, y(*v)), theme().ink, 13.0, alignment::Horizontal::Right, alignment::Vertical::Center);
         }
         for k in 0..if bounds.is_empty() { 3 } else { 0 } {
             let v = lo + (hi - lo) * k as f32 / 2.0;
-            f.stroke(&Path::line(Point::new(0.0, y(v)), Point::new(w, y(v))), Stroke::default().with_color(FAINT).with_width(1.0));
+            f.stroke(&Path::line(Point::new(0.0, y(v)), Point::new(w, y(v))), Stroke::default().with_color(theme().faint).with_width(1.0));
             let va = [alignment::Vertical::Bottom, alignment::Vertical::Center, alignment::Vertical::Top][k];
-            label(&mut f, &format!("{v:.0}"), Point::new(b.width, y(v)), DIM, 13.0, alignment::Horizontal::Right, va);
+            label(&mut f, &format!("{v:.0}"), Point::new(b.width, y(v)), theme().dim, 13.0, alignment::Horizontal::Right, va);
         }
         if let Some(g) = self.other.filter(|_| !vals.is_empty()) {
-            curve(&mut f, part.iter().map(|s| (s.wall, g(s))), &x, &y, 5.0, METER, 2.0);
+            curve(&mut f, part.iter().map(|s| (s.wall, g(s))), &x, &y, 5.0, theme().meter, 2.0);
         }
         let style = self.hr_max.map_or(canvas::Style::from(self.color), |m| {
             // de 50 à 100 % de la FC max ; deux arrêts au même endroit se remplaceraient, d'où le léger écart

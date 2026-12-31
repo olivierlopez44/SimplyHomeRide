@@ -54,6 +54,10 @@ Catégorie « Test FTP ». Le bilan donne la FTP estimée, et « Utiliser … W 
 
 Tout est dans `Documents\SimplyHomeRide` : `seances`, `activites`, `reglages.json`. Dans « Réglages », « Changer de dossier » lit les séances dans un autre dossier, sans les copier ; « Importer » copie alors dans celui-ci. Le dossier `Documents\Moulinette` des premières versions est repris au premier lancement.
 
+## Thèmes
+
+Dans « Réglages », choisis **Sombre**, **Clair** ou **Noir**. Le changement est immédiat. Noir est le plus contrasté : pratique quand l'écran est loin du vélo.
+
 ## Mises à jour
 
 Au démarrage, SimplyHomeRide demande à GitHub s'il existe une version plus récente. Si oui, l'accueil l'indique au-dessus de ta FTP.
@@ -87,7 +91,7 @@ Pour trouver ta **FC max**, le plus fiable est la valeur la plus haute vue sur u
 Dans « Capteurs », choisis ton capteur de puissance Bluetooth (pédales, manivelle, moyeu). Il est facultatif.
 
 - À côté de la grande puissance du home trainer : celle du capteur, en violet, avec l'écart en %.
-- Les deux courbes sont superposées sur le profil de la séance et sur les cinq dernières minutes : home trainer en blanc (jaune en bas), capteur en violet.
+- Les deux courbes sont superposées sur le profil de la séance et sur les cinq dernières minutes : home trainer en blanc sur le profil (noir avec le thème clair) et en jaune en bas, capteur en violet.
 - Le bilan montre aussi les deux courbes, et donne les deux moyennes, sur les secondes où les deux ont mesuré.
 - **Le home trainer reste la seule référence** pour l'ERG, la pause automatique, la charge (TSS) et le fichier `.tcx`. Perdre le capteur ne change rien à la séance.
 

@@ -47,7 +47,12 @@ Pas de vélo sous la main ? Le « Mode démo » simule un home trainer, un cardi
 | **Ceinture cardio** | ✅ | – | secours |
 | **Capteur de puissance** | ✅ | – | secours |
 
-Le home trainer doit être compatible **FTMS**, le protocole standard des modèles connectés. L'ANT+ demande une clé USB et prend le relais si la liaison principale tombe.
+Le home trainer doit être compatible **FTMS**, le protocole standard des modèles connectés.
+
+**Côté PC, il te faut :**
+
+- **du Bluetooth 4.0 ou plus récent (Bluetooth Low Energy)**, intégré au PC ou ajouté avec une clé USB. Seul un home trainer en Wi-Fi peut s'en passer, sur le même réseau que le PC ; la ceinture et le capteur de puissance en ont toujours besoin ;
+- **une clé USB ANT+**, facultative (Garmin / Dynastream ANTUSB2 ou ANTUSB-m). Elle prend le relais si une liaison tombe, mais ne remplace pas le Bluetooth : l'ANT+ lit les mesures sans pouvoir régler la résistance.
 
 ## Fonctions
 
@@ -58,6 +63,7 @@ Le home trainer doit être compatible **FTMS**, le protocole standard des modèl
 - **Changement de bloc annoncé** : compte à rebours à l'écran et bips.
 - **Protection anti-blocage** : la résistance s'allège quand la cadence s'effondre. Les seuils se règlent.
 - **Mode mini** toujours au premier plan, et plein écran lisible de loin.
+- **Trois thèmes** : sombre, clair et noir.
 
 **Les séances**
 
@@ -79,7 +85,9 @@ Le home trainer doit être compatible **FTMS**, le protocole standard des modèl
 |:---:|:---:|
 | ![Liste des séances, aperçu de la séance choisie et capteurs](docs/captures/accueil.png) | ![Bilan de fin de séance avec les courbes de puissance](docs/captures/bilan.png) |
 | **Réglages** | **Diagnostic** |
-| ![Réglages du profil, des bips et de la protection anti-blocage](docs/captures/reglages.png) | ![Appareils détectés en Bluetooth, Wi-Fi et ANT+](docs/captures/diagnostic.png) |
+| ![Réglages du profil, du thème, des bips et de la protection anti-blocage](docs/captures/reglages.png) | ![Appareils détectés en Bluetooth, Wi-Fi et ANT+](docs/captures/diagnostic.png) |
+| **Thème clair** | **Thème noir** |
+| ![Séance en cours avec le thème clair](docs/captures/clair.png) | ![Séance en cours avec le thème noir](docs/captures/noir.png) |
 
 <div align="center">
 

@@ -9,12 +9,12 @@ impl App {
         for l in update::NEWS.lines().skip_while(|l| !l.starts_with("## ")) {
             if let Some(v) = l.strip_prefix("## ") {
                 let title = row![text(format!("Version {v}")).font(BOLD).size(22)]
-                    .push((v == update::VERSION).then(|| text("installée").size(15).color(OK)))
+                    .push((v == update::VERSION).then(|| text("installée").size(15).color(theme().ok)))
                     .spacing(12)
                     .align_y(Alignment::Center);
                 body = body.push(container(title).padding(iced::Padding::ZERO.top(14)));
             } else if let Some(t) = l.strip_prefix("- ") {
-                body = body.push(row![text("•").size(17).color(POWER), text(t).size(17).width(Length::Fill)].spacing(10));
+                body = body.push(row![text("•").size(17).color(theme().power), text(t).size(17).width(Length::Fill)].spacing(10));
             }
         }
         container(

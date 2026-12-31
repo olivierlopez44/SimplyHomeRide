@@ -5,26 +5,26 @@ use iced::widget::column;
 impl App {
     pub fn chip(&self, r: Role, name: &'static str) -> Element<'_, Msg> {
         let (t, c) = match self.links[r as usize] {
-            Link::Connected if r == Role::Trainer && !self.control => (format!("{name} : attend le contrôle"), POWER),
-            Link::Connected => (name.to_string(), OK),
-            Link::None => (format!("{name} : aucun"), DIM),
-            _ if r != Role::Trainer && self.backup(r).is_some() => (format!("{name} : ANT+"), OK),
-            _ => (format!("{name} : reconnexion…"), HEART),
+            Link::Connected if r == Role::Trainer && !self.control => (format!("{name} : attend le contrôle"), theme().power),
+            Link::Connected => (name.to_string(), theme().ok),
+            Link::None => (format!("{name} : aucun"), theme().dim),
+            _ if r != Role::Trainer && self.backup(r).is_some() => (format!("{name} : ANT+"), theme().ok),
+            _ => (format!("{name} : reconnexion…"), theme().heart),
         };
         text(t).size(15).color(c).into()
     }
 
     pub fn status<'a>(&self, r: &'a Session) -> (String, Color) {
         match r.state {
-            State::Ready => ("Pédale pour démarrer".into(), POWER),
-            State::AutoPause if self.live().power.is_none() => ("Home trainer perdu, reconnexion…".into(), HEART),
-            State::AutoPause => ("En pause, pédale pour reprendre".into(), POWER),
-            State::Paused => ("En pause".into(), POWER),
-            _ if r.relieving => ("Résistance allégée, relance la cadence".into(), CADENCE),
-            _ if !r.erg => ("ERG coupé".into(), DIM),
+            State::Ready => ("Pédale pour démarrer".into(), theme().power),
+            State::AutoPause if self.live().power.is_none() => ("Home trainer perdu, reconnexion…".into(), theme().heart),
+            State::AutoPause => ("En pause, pédale pour reprendre".into(), theme().power),
+            State::Paused => ("En pause".into(), theme().power),
+            _ if r.relieving => ("Résistance allégée, relance la cadence".into(), theme().cadence),
+            _ if !r.erg => ("ERG coupé".into(), theme().dim),
             _ => {
                 let t = r.workout.locate(r.pos).and_then(|(i, _)| r.workout.steps[i].text.clone());
-                (t.unwrap_or_default(), INK)
+                (t.unwrap_or_default(), theme().ink)
             }
         }
     }
@@ -41,22 +41,22 @@ impl App {
         let ending = r.ending();
 
         let big = |v: String, unit: &'static str, size: f32, c: Color| {
-            row![text(v).font(BOLD).size(size * k).line_height(1.0).color(c), container(text(unit).size(20.0 * k).color(DIM)).padding(iced::Padding::ZERO.bottom(size * k * 0.12))]
+            row![text(v).font(BOLD).size(size * k).line_height(1.0).color(c), container(text(unit).size(20.0 * k).color(theme().dim)).padding(iced::Padding::ZERO.bottom(size * k * 0.12))]
                 .spacing(8.0 * k)
                 .align_y(Alignment::End)
         };
         let cell = |title: &'static str, body: Element<'a, Msg>, sub: String, means: Element<'a, Msg>, portion: u16| {
-            column![text(title).size(16.0 * k).color(DIM), body, text(sub).size(19.0 * k).color(INK), means]
+            column![text(title).size(16.0 * k).color(theme().dim), body, text(sub).size(19.0 * k).color(theme().ink), means]
                 .spacing(4.0 * k)
                 .width(Length::FillPortion(portion))
         };
         // Mêmes règles que le bilan, pour retrouver les mêmes chiffres à la fin.
         let means = |get: fn(&Sample) -> Option<f32>, total: Option<f32>| {
-            text(format!("moy. 5 min {} · séance {}", num(r.recent(get)), num(total))).size(16.0 * k).color(DIM)
+            text(format!("moy. 5 min {} · séance {}", num(r.recent(get)), num(total))).size(16.0 * k).color(theme().dim)
         };
         let meter_means = sum.meter.map(|(m, _)| {
             let recent = r.recent(|s| s.live.power.and(s.live.meter));
-            text(format!("{} · {m:.0}", num(recent))).size(16.0 * k).color(METER)
+            text(format!("{} · {m:.0}", num(recent))).size(16.0 * k).color(theme().meter)
         });
         // Le home trainer en grand, puisqu'il règle l'ERG ; le capteur à côté, dans sa couleur.
         let meter_now = self.sensors.meter_recent.get();
@@ -64,9 +64,9 @@ impl App {
             .push(meter_now.map(|m| {
                 container(
                     column![
-                        text("Capteur").size(15.0 * k).color(METER),
-                        text(format!("{m:.0} W")).font(BOLD).size(30.0 * k).line_height(1.0).color(METER),
-                        text(gap(m, power).unwrap_or_default()).size(17.0 * k).color(DIM),
+                        text("Capteur").size(15.0 * k).color(theme().meter),
+                        text(format!("{m:.0} W")).font(BOLD).size(30.0 * k).line_height(1.0).color(theme().meter),
+                        text(gap(m, power).unwrap_or_default()).size(17.0 * k).color(theme().dim),
                     ]
                     .spacing(2.0 * k),
                 )
@@ -94,7 +94,7 @@ impl App {
             ),
             cell(
                 "Reste du bloc",
-                big(clock(step.dur - t), "", 104.0, if ending.is_some() { POWER } else { INK }).into(),
+                big(clock(step.dur - t), "", 104.0, if ending.is_some() { theme().power } else { theme().ink }).into(),
                 format!("bloc {} sur {}", i + 1, r.workout.steps.len()),
                 // garde les quatre chiffres alignés
                 text("").size(16.0 * k).into(),
@@ -109,7 +109,7 @@ impl App {
             ),
             cell(
                 "Cadence",
-                big(num(live.cadence), "tr/min", 72.0, CADENCE).into(),
+                big(num(live.cadence), "tr/min", 72.0, theme().cadence).into(),
                 step.cadence.map_or(String::new(), |c| format!("vise {c}")),
                 means(|s| s.live.cadence.filter(|c| *c > 0.0), sum.cadence).into(),
                 3
@@ -139,13 +139,13 @@ impl App {
 
         let mut top = row![
             text(&r.workout.name).font(BOLD).size(22),
-            text(format!("{} / {}", clock(r.pos), clock(r.workout.total()))).size(18).color(DIM),
+            text(format!("{} / {}", clock(r.pos), clock(r.workout.total()))).size(18).color(theme().dim),
             Space::new().width(Length::Fill),
         ]
         .spacing(18)
         .align_y(Alignment::Center);
         if self.demo {
-            top = top.push(text("Démo").size(15).color(POWER));
+            top = top.push(text("Démo").size(15).color(theme().power));
         }
         top = top.push(self.chip(Role::Trainer, "Home trainer")).push(self.chip(Role::Heart, "Cardio"));
         if self.links[Role::Meter as usize] != Link::None {
@@ -180,16 +180,16 @@ impl App {
                 row![
                     text(msg).font(MEDIUM).size(20.0 * k).color(col).width(Length::Fill),
                     text(load).size(20.0 * k),
-                    text(next).size(20.0 * k).color(if ending.is_some() { POWER } else { DIM }),
+                    text(next).size(20.0 * k).color(if ending.is_some() { theme().power } else { theme().dim }),
                 ]
                 .spacing(30.0 * k),
                 canvas(Profile { steps: &r.workout.steps, ftp: r.ftp, bias: r.bias, samples: &r.samples, pos: Some(r.pos), axes: true })
                     .width(Length::Fill)
                     .height(Length::FillPortion(5)),
                 row![
-                    trend(if meter.is_some() { "Puissance, 5 min (violet : capteur)" } else { "Puissance, 5 min" }, |s| s.live.power, meter, POWER, 60.0, None, None),
-                    trend("Cardio, 5 min", |s| s.live.hr, None, HEART, 30.0, hr_max.map(|m| (m * 0.6, m)), hr_max),
-                    trend("Cadence, 5 min", |s| s.live.cadence, None, CADENCE, 30.0, Some(cadence), None),
+                    trend(if meter.is_some() { "Puissance, 5 min (violet : capteur)" } else { "Puissance, 5 min" }, |s| s.live.power, meter, theme().power, 60.0, None, None),
+                    trend("Cardio, 5 min", |s| s.live.hr, None, theme().heart, 30.0, hr_max.map(|m| (m * 0.6, m)), hr_max),
+                    trend("Cadence, 5 min", |s| s.live.cadence, None, theme().cadence, 30.0, Some(cadence), None),
                 ]
                 .spacing(30)
                 .height(Length::FillPortion(4)),
@@ -207,7 +207,7 @@ impl App {
         let power = self.sensors.recent.get();
         let planned = r.planned();
         let num_w = |v: String, unit: String, c: Color, w: f32| {
-            column![text(v).font(BOLD).size(40).line_height(1.0).color(c), text(unit).size(14).color(DIM)].spacing(2).width(w)
+            column![text(v).font(BOLD).size(40).line_height(1.0).color(c), text(unit).size(14).color(theme().dim)].spacing(2).width(w)
         };
         let paused = r.state == State::Paused;
         let alert = match r.state {
@@ -227,9 +227,9 @@ impl App {
                 power_color(power, planned.map(|p| p * r.relief)),
                 98.0
             ),
-            num_w(if done { "Fini".into() } else { clock(r.workout.steps[i].dur - t) }, next, if r.ending().is_some() { POWER } else { INK }, 126.0),
+            num_w(if done { "Fini".into() } else { clock(r.workout.steps[i].dur - t) }, next, if r.ending().is_some() { theme().power } else { theme().ink }, 126.0),
             num_w(num(live.hr), "bpm".into(), self.hr_color(live.hr), 72.0),
-            num_w(num(live.cadence), "tr/min".into(), CADENCE, 72.0),
+            num_w(num(live.cadence), "tr/min".into(), theme().cadence, 72.0),
             Space::new().width(Length::Fill),
             column![
                 small("Agrandir", Msg::Mini).width(94),
@@ -253,8 +253,8 @@ impl App {
             .width(Length::Fill)
             .height(Length::Fill)
             .style(|_| container::Style {
-                background: Some(Background::Color(BG)),
-                border: Border { color: FAINT, width: 1.0, radius: 0.0.into() },
+                background: Some(Background::Color(theme().bg)),
+                border: Border { color: theme().faint, width: 1.0, radius: 0.0.into() },
                 ..Default::default()
             }),
         )

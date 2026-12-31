@@ -38,7 +38,7 @@ impl App {
 
     /// Couleur de la zone cardiaque, ou celle du cardio sans FC max.
     fn hr_color(&self, hr: Option<f32>) -> Color {
-        hr.zip(self.set.hr_max).map_or(HEART, |(h, max)| heart_zone(h / max))
+        hr.zip(self.set.hr_max).map_or(theme().heart, |(h, max)| heart_zone(h / max))
     }
 }
 
@@ -69,8 +69,8 @@ fn clock(s: f32) -> String {
 /// Vert dans la cible, jaune à côté.
 fn power_color(p: Option<f32>, target: Option<f32>) -> Color {
     match (p, target) {
-        (Some(p), Some(t)) if (p - t).abs() <= (t * 0.06).max(10.0) => OK,
-        (Some(_), Some(_)) => POWER,
-        _ => INK,
+        (Some(p), Some(t)) if (p - t).abs() <= (t * 0.06).max(10.0) => theme().ok,
+        (Some(_), Some(_)) => theme().power,
+        _ => theme().ink,
     }
 }

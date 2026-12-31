@@ -7,6 +7,7 @@ La version de `Cargo.toml` vient en premier. Une ligne par nouveauté, sans mise
 
 - Mise à jour en un clic : l'accueil te prévient quand une nouvelle version est sortie.
 - Page « Quoi de neuf » après chaque mise à jour, et à tout moment dans les réglages.
+- Trois thèmes au choix : sombre, clair et noir.
 - Protection anti-blocage réglable : cadences, délai et résistance gardée. Elle peut aussi être coupée.
 
 ## 0.3.0

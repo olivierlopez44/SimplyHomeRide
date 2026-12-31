@@ -1,6 +1,7 @@
 //! Dossiers, réglages et petites fonctions système.
 use crate::ble::Device;
 use crate::session::Guard;
+use crate::style::Look;
 use crate::update::VERSION;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -14,6 +15,7 @@ pub struct Settings {
     pub weight: Option<f32>,
     /// Facultative, en bpm : repères et couleurs du cardio.
     pub hr_max: Option<f32>,
+    pub look: Look,
     /// Bips avant un changement de bloc.
     pub beep: bool,
     pub guard: Guard,
@@ -33,7 +35,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { ftp: 250.0, weight: None, hr_max: None, beep: true, guard: Guard::default(), updates: true, version: Some(VERSION.into()), trainer: None, heart: None, meter: None, secours: None, seances: None }
+        Settings { ftp: 250.0, weight: None, hr_max: None, look: Look::default(), beep: true, guard: Guard::default(), updates: true, version: Some(VERSION.into()), trainer: None, heart: None, meter: None, secours: None, seances: None }
     }
 }
 
