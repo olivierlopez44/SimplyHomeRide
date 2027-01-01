@@ -221,6 +221,7 @@ impl App {
             hr: self.sensors.strap.get().or(self.sensors.trainer_hr.get()),
             speed: self.sensors.speed.get(),
         }
+        .plausible()
     }
 
     /// Le home trainer, par la liaison en cours d'utilisation.

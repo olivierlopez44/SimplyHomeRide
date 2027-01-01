@@ -3,6 +3,10 @@
 Affiché dans l'application après chaque mise à jour, et repris dans la Release GitHub.
 La version de `Cargo.toml` vient en premier. Une ligne par nouveauté, sans mise en forme.
 
+## 0.4.1
+
+- Reprise après un arrêt : la résistance revient même si le home trainer laisse la cadence à 0.
+
 ## 0.4.0
 
 - Mise à jour en un clic : l'accueil te prévient quand une nouvelle version est sortie.

@@ -26,6 +26,17 @@ pub struct Live {
     pub speed: Option<f32>,
 }
 
+impl Live {
+    /// Après un arrêt, certains home trainers laissent la cadence à 0 alors qu'ils mesurent des watts :
+    /// elle est alors inconnue, pas nulle, et ne doit pas déclencher l'anti-blocage.
+    pub fn plausible(mut self) -> Self {
+        if self.cadence == Some(0.0) && self.power.is_some_and(|p| p > 10.0) {
+            self.cadence = None;
+        }
+        self
+    }
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct Sample {
     /// secondes réelles depuis le départ
@@ -461,6 +472,20 @@ mod tests {
             s.tick(0.25, l(120.0, 85.0));
         }
         assert_eq!(s.target(), Target::Erg(200));
+    }
+
+    #[test]
+    fn cadence_figee_apres_un_arret() {
+        let mut s = s();
+        for (p, c, secs) in [(200.0, 90.0, 10), (0.0, 0.0, 10), (150.0, 0.0, 20)] {
+            for _ in 0..secs * 4 {
+                s.tick(0.25, l(p, c).plausible());
+            }
+        }
+        assert_eq!((s.state, s.relieving, s.target()), (State::Running, false, Target::Erg(200)));
+        // à l'arrêt, le 0 est vrai ; une cadence basse aussi
+        assert_eq!(l(0.0, 0.0).plausible().cadence, Some(0.0));
+        assert_eq!(l(150.0, 30.0).plausible().cadence, Some(30.0));
     }
 
     #[test]

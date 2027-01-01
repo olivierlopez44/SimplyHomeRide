@@ -48,6 +48,7 @@ Catégorie « Test FTP ». Le bilan donne la FTP estimée, et « Utiliser … W 
 
 - Arrêt du pédalage pendant 3 s : pause automatique. Tu repars en pédalant.
 - Cadence sous 50 pendant 4 s : la résistance est divisée par deux jusqu'à ce que tu repasses 65. Ces valeurs se changent dans « Réglages », et cette protection anti-blocage peut y être coupée. Le changement vaut pour la prochaine séance.
+- Cadence à 0 alors que le home trainer mesure des watts : elle s'affiche « – » et la résistance reste normale. Certains home trainers la laissent ainsi après un arrêt.
 - Changement de bloc : dans les 5 dernières secondes, le temps restant passe en jaune et la suite s'affiche avec un compte à rebours. Un bip sonne à 3, 2 et 1 s, aussi en mode mini. Il se coupe dans « Réglages ».
 - Capteur perdu : reconnexion en continu, sans toucher à l'autre capteur.
 - Activité enregistrée toutes les minutes en `.tcx` (Garmin Connect, Strava).
