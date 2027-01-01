@@ -3,6 +3,14 @@
 Affiché dans l'application après chaque mise à jour, et repris dans la Release GitHub.
 La version de `Cargo.toml` vient en premier. Une ligne par nouveauté, sans mise en forme.
 
+## 0.5.0
+
+- Écran de séance plus clair : quatre cartes, avec la cible juste sous la puissance et la suite sous le temps restant.
+- Les moyennes sont au-dessus de leur courbe, et l'état d'un capteur ne s'affiche que s'il y a un problème.
+- « Terminer » n'apparaît qu'à l'arrêt ou en pause, pour ne pas finir la séance par erreur.
+- Accueil : plus de séances visibles, réglages et diagnostic en haut, mise à jour annoncée dans un bandeau.
+- Bilan regroupé en trois parties : effort, puissance, cardio et cadence.
+
 ## 0.4.1
 
 - Reprise après un arrêt : la résistance revient même si le home trainer laisse la cadence à 0.

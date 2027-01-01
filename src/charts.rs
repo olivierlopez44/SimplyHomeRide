@@ -151,7 +151,11 @@ fn curve(
 
 /// Courbe glissante d'un capteur sur les dernières minutes.
 pub struct Trend<'a> {
-    pub title: &'static str,
+    pub title: String,
+    /// Moyennes de la seconde mesure, à droite du titre et dans sa couleur.
+    pub other_title: Option<String>,
+    /// Agrandissement des textes, pour le plein écran.
+    pub k: f32,
     pub samples: &'a [Sample],
     pub get: fn(&Sample) -> Option<f32>,
     /// Seconde mesure à comparer, tracée sur la même échelle.
@@ -170,9 +174,13 @@ impl<M> canvas::Program<M> for Trend<'_> {
     type State = ();
     fn draw(&self, _: &(), r: &Renderer, _: &Theme, b: Rectangle, _: mouse::Cursor) -> Vec<Geometry> {
         let mut f = Frame::new(r, b.size());
-        let (head, right) = (24.0, 38.0);
+        let k = self.k;
+        let (head, right) = (24.0 * k, 38.0 * k);
         let (w, h) = (b.width - right, b.height - head);
-        label(&mut f, self.title, Point::ORIGIN, theme().dim, 14.0, alignment::Horizontal::Left, alignment::Vertical::Top);
+        label(&mut f, &self.title, Point::ORIGIN, theme().dim, 15.0 * k, alignment::Horizontal::Left, alignment::Vertical::Top);
+        if let Some(t) = &self.other_title {
+            label(&mut f, t, Point::new(b.width, 0.0), theme().meter, 15.0 * k, alignment::Horizontal::Right, alignment::Vertical::Top);
+        }
         if w < 10.0 || h < 10.0 {
             return vec![f.into_geometry()];
         }
@@ -188,7 +196,7 @@ impl<M> canvas::Program<M> for Trend<'_> {
             if bounds.is_empty() {
                 (lo, hi) = (0.0, self.span);
             }
-            label(&mut f, "en attente de mesures", Point::new(w / 2.0, head + h / 2.0), alpha(theme().dim, 0.7), 14.0, alignment::Horizontal::Center, alignment::Vertical::Center);
+            label(&mut f, "en attente de mesures", Point::new(w / 2.0, head + h / 2.0), alpha(theme().dim, 0.7), 14.0 * k, alignment::Horizontal::Center, alignment::Vertical::Center);
         }
         let mid = (lo + hi) / 2.0;
         let half = ((hi - lo) / 2.0 * 1.1).max(self.span / 2.0);
@@ -198,13 +206,13 @@ impl<M> canvas::Program<M> for Trend<'_> {
         let y = |v: f32| head + h - (v - lo) / (hi - lo) * (h - 6.0) - 3.0;
         for v in &bounds {
             f.stroke(&Path::line(Point::new(0.0, y(*v)), Point::new(w, y(*v))), Stroke::default().with_color(alpha(theme().dim, 0.6)).with_width(1.0));
-            label(&mut f, &format!("{v:.0}"), Point::new(b.width, y(*v)), theme().ink, 13.0, alignment::Horizontal::Right, alignment::Vertical::Center);
+            label(&mut f, &format!("{v:.0}"), Point::new(b.width, y(*v)), theme().ink, 13.0 * k, alignment::Horizontal::Right, alignment::Vertical::Center);
         }
-        for k in 0..if bounds.is_empty() { 3 } else { 0 } {
-            let v = lo + (hi - lo) * k as f32 / 2.0;
+        for n in 0..if bounds.is_empty() { 3 } else { 0 } {
+            let v = lo + (hi - lo) * n as f32 / 2.0;
             f.stroke(&Path::line(Point::new(0.0, y(v)), Point::new(w, y(v))), Stroke::default().with_color(theme().faint).with_width(1.0));
-            let va = [alignment::Vertical::Bottom, alignment::Vertical::Center, alignment::Vertical::Top][k];
-            label(&mut f, &format!("{v:.0}"), Point::new(b.width, y(v)), theme().dim, 13.0, alignment::Horizontal::Right, va);
+            let va = [alignment::Vertical::Bottom, alignment::Vertical::Center, alignment::Vertical::Top][n];
+            label(&mut f, &format!("{v:.0}"), Point::new(b.width, y(v)), theme().dim, 13.0 * k, alignment::Horizontal::Right, va);
         }
         if let Some(g) = self.other.filter(|_| !vals.is_empty()) {
             curve(&mut f, part.iter().map(|s| (s.wall, g(s))), &x, &y, 5.0, theme().meter, 2.0);

@@ -16,28 +16,47 @@ impl App {
             "Trop court, rien n’a été enregistré.".into()
         };
         let hr_max = store::new_hr_max(s.hr_max, self.set.hr_max, r.workout.test.is_some()).filter(|_| !self.demo);
-        let meter = s.meter.map(|(m, t)| fact("Capteur moy.", versus(m, Some(t))));
+        let card = |title: &'static str, portion: u16, facts: Vec<Element<'a, Msg>>| {
+            container(column![text(title).font(BOLD).size(18), row(facts).spacing(16).wrap()].spacing(10))
+                .padding(16)
+                .width(Length::FillPortion(portion))
+                .style(panel)
+        };
+        let meter = s.meter.map(|(m, t)| fact("Capteur", versus(m, Some(t))));
         container(
             column![
-                text(if r.pos >= r.workout.total() { "Séance terminée" } else { "Séance arrêtée" }).font(BOLD).size(38),
+                text(if r.pos >= r.workout.total() { "Séance terminée" } else { "Séance arrêtée" }).font(BOLD).size(30),
                 text(&r.workout.name).size(20).color(theme().dim),
                 row![
-                    fact("Temps pédalé", clock(s.secs)),
-                    fact("Puissance moy.", format!("{:.0} W", s.power)),
+                    card(
+                        "Effort",
+                        32,
+                        vec![
+                            fact("Temps pédalé", clock(s.secs)),
+                            fact("Charge", format!("{:.0} TSS", s.tss)),
+                            fact("Calories", format!("{:.0} kcal", s.kj)),
+                        ]
+                    ),
+                    card(
+                        "Puissance",
+                        44,
+                        [fact("Moyenne", format!("{:.0} W", s.power)), fact("Normalisée", format!("{:.0} W", s.np))]
+                            .into_iter()
+                            .chain(self.per_kg(s.power).map(|v| fact("Rapport poids", v)))
+                            .chain(meter)
+                            .collect()
+                    ),
+                    card(
+                        "Cardio et cadence",
+                        34,
+                        vec![
+                            fact("Cardio moy.", dash(s.hr, "bpm")),
+                            fact("Cardio max", dash(s.hr_max, "bpm")),
+                            fact("Cadence", dash(s.cadence, "tr/min")),
+                        ]
+                    ),
                 ]
-                .push(self.per_kg(s.power).map(|v| fact("Rapport poids", v)))
-                .push(meter)
-                .extend([
-                    fact("Normalisée", format!("{:.0} W", s.np)),
-                    fact("Charge", format!("{:.0} TSS", s.tss)),
-                    fact("Travail", format!("{:.0} kJ", s.kj)),
-                    fact("Calories", format!("{:.0} kcal", s.kj)),
-                    fact("Cardio moy.", dash(s.hr, "bpm")),
-                    fact("Cardio max", dash(s.hr_max, "bpm")),
-                    fact("Cadence", dash(s.cadence, "tr/min")),
-                ])
-                .spacing(30)
-                .wrap(),
+                .spacing(14),
             ]
             .push(self.comparing.then(|| comparison(&r.levels())))
             .push(r.workout.test.map(|t| self.ftp_test(t.factor, r.estimate())))
@@ -56,9 +75,9 @@ impl App {
                 .align_y(Alignment::Center)
                 .into(),
             ])
-            .spacing(20),
+            .spacing(16),
         )
-        .padding(34)
+        .padding(26)
         .into()
     }
 

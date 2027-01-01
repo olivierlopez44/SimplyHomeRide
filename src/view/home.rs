@@ -5,7 +5,7 @@ use iced::widget::column;
 
 impl App {
     pub fn home(&self) -> Element<'_, Msg> {
-        let mut items = Column::new().spacing(6);
+        let mut items = Column::new().spacing(2);
         let shown = self.filter.apply(&self.list, self.set.ftp);
         if shown.is_empty() {
             items = items.push(text("Aucune séance avec ces filtres.").size(16).color(theme().dim));
@@ -21,17 +21,22 @@ impl App {
                     ]
                     .spacing(8),
                     row![
-                        text(w.category.as_deref().unwrap_or(library::MINE)).size(14).color(theme().dim).width(Length::Fill),
-                        text(if w.test.is_some() { "selon ton effort".into() } else { format!("{tss:.0} TSS · {:.0} %", intensity * 100.0) })
-                            .size(14)
-                            .color(theme().dim),
+                        text(format!(
+                            "{} · {}",
+                            w.category.as_deref().unwrap_or(library::MINE),
+                            if w.test.is_some() { "selon ton effort".into() } else { format!("{tss:.0} TSS · {:.0} %", intensity * 100.0) }
+                        ))
+                        .size(14)
+                        .color(theme().dim)
+                        .width(Length::Fill),
+                        canvas(Profile { steps: &w.steps, ftp: self.set.ftp, bias: 1.0, samples: &[], pos: None, axes: false })
+                            .width(90)
+                            .height(20),
                     ]
-                    .spacing(8),
-                    canvas(Profile { steps: &w.steps, ftp: self.set.ftp, bias: 1.0, samples: &[], pos: None, axes: false })
-                        .width(Length::Fill)
-                        .height(34),
+                    .spacing(8)
+                    .align_y(Alignment::Center),
                 ]
-                .spacing(6)
+                .spacing(4)
                 .into(),
                 Err(err) => column![
                     text(e.path.iter().filter_map(|p| p.file_name()).map(|n| n.to_string_lossy()).collect::<String>()).font(MEDIUM).size(16),
@@ -58,8 +63,10 @@ impl App {
         let left = column![
             row![
                 text("Séances").font(BOLD).size(22).width(Length::Fill),
-                text(format!("{} sur {}", shown.len(), self.list.len())).size(15).color(theme().dim),
+                small("Relire", Msg::Reload).style(ghost),
+                small("Importer", Msg::Import),
             ]
+            .spacing(6)
             .align_y(Alignment::Center),
             column![
                 row![
@@ -67,11 +74,14 @@ impl App {
                     pick_list(Span::LIST, Some(self.filter.span), Msg::Span).width(Length::Fill).text_size(15),
                 ]
                 .spacing(6),
-                pick_list(Sort::LIST, Some(self.filter.sort), Msg::Sort).width(Length::Fill).text_size(15),
+                row![
+                    text(format!("{} sur {}", shown.len(), self.list.len())).size(15).color(theme().dim).width(Length::Fill),
+                    pick_list(Sort::LIST, Some(self.filter.sort), Msg::Sort).width(200).text_size(15),
+                ]
+                .align_y(Alignment::Center),
             ]
             .spacing(6),
             scrollable(container(items).padding(iced::Padding::ZERO.right(12))).height(Length::Fill),
-            row![small("Importer", Msg::Import), small("Relire", Msg::Reload)].spacing(6),
         ]
         .spacing(14)
         .width(320);
@@ -93,18 +103,24 @@ impl App {
                 if self.ready() {
                     start = start.on_press(Msg::Start);
                 }
-                column![
-                    text(&w.name).font(BOLD).size(34),
+                let about = column![
+                    text(&w.name).font(BOLD).size(30),
                     text(&w.description).size(17).color(theme().dim),
                     row![
                         fact("Durée", clock(w.total())),
                     ]
                     .extend(w.test.is_none().then(|| [fact("Charge", format!("{tss:.0} TSS")), fact("Intensité", format!("{:.0} %", i * 100.0))]).into_iter().flatten())
-                    .spacing(36),
+                    .spacing(36)
+                    .wrap(),
                     canvas(Profile { steps: &w.steps, ftp: self.set.ftp, bias: 1.0, samples: &[], pos: None, axes: true })
                         .width(Length::Fill)
                         .height(Length::FillPortion(3)),
                     scrollable(steps.width(Length::Fill)).height(Length::FillPortion(2)),
+                ]
+                .spacing(16);
+                column![
+                    // Dans une petite fenêtre, c'est l'aperçu qui est coupé, pas « Démarrer ».
+                    container(about).height(Length::Fill).clip(true),
                     row![
                         start,
                         text(if self.ready() { "" } else { "Connecte le home trainer pour démarrer, ou essaie la démo." })
@@ -136,46 +152,48 @@ impl App {
         if let Some(e) = &self.ble_error {
             right = right.push(text(e.clone()).size(15).color(theme().heart));
         }
-        if let Some(e) = &self.notice {
-            right = right.push(text(e.clone()).size(15).color(theme().heart));
-        }
         let update = self.newer.as_ref().map(|u| {
             let go = if update::installed() { "Installer et relancer" } else { "Télécharger" };
-            column![text(format!("Version {} disponible", u.version)).font(MEDIUM).size(16).color(theme().power)]
-                .push(if self.downloading {
-                    Element::from(text("Téléchargement…").size(15).color(theme().dim))
-                } else {
-                    small(go, Msg::Update).into()
-                })
-                .spacing(7)
-        });
-        let right = right
-            .push(Space::new().height(Length::Fill))
-            .push(update)
-            .push(
-                row![text(format!("FTP {:.0} W", self.set.ftp)).size(16)]
-                    .push(self.per_kg(self.set.ftp).map(|v| text(v).size(16).color(theme().dim)))
-                    .spacing(10),
+            container(
+                row![text(format!("Version {} disponible", u.version)).font(MEDIUM).size(17).color(theme().power).width(Length::Fill)]
+                    .push(if self.downloading {
+                        Element::from(text("Téléchargement…").size(15).color(theme().dim))
+                    } else {
+                        small(go, Msg::Update).into()
+                    })
+                    .align_y(Alignment::Center),
             )
-            .push(
-                row![
-                    small("Réglages", Msg::Settings),
-                    small("Diagnostic", Msg::Diag),
-                    small(if self.demo { "Quitter la démo" } else { "Mode démo" }, Msg::Demo),
-                ]
-                .spacing(6)
-                .wrap(),
-            );
+            .padding([8, 18])
+            .style(panel)
+        });
+        let ftp = [format!("FTP {:.0} W", self.set.ftp)].into_iter().chain(self.per_kg(self.set.ftp)).collect::<Vec<_>>().join(" · ");
+        let top = row![
+            text("SimplyHomeRide").font(BOLD).size(17).color(theme().dim).width(Length::Fill),
+            text(ftp).size(16),
+            Space::new().width(10),
+            with_icon(GEAR, "Réglages", Msg::Settings),
+            with_icon(PULSE, "Diagnostic", Msg::Diag),
+            small(if self.demo { "Quitter la démo" } else { "Mode démo" }, Msg::Demo).style(ghost),
+        ]
+        .spacing(4)
+        .align_y(Alignment::Center);
 
         container(
-            row![
-                left,
-                container(centre).width(Length::Fill).height(Length::Fill),
-                container(right.width(Length::Fill)).width(260).height(Length::Fill).padding(18).style(panel),
-            ]
-            .spacing(30),
+            column![top]
+                .push(update)
+                .push(self.notice.as_ref().map(|e| text(e.clone()).size(16).color(theme().heart)))
+                .push(
+                    row![
+                        left,
+                        container(centre).width(Length::Fill).height(Length::Fill),
+                        // Beaucoup d'appareils à portée : la liste défile au lieu de déborder.
+                        container(scrollable(right.width(Length::Fill))).width(270).height(Length::Fill).padding(18).style(panel),
+                    ]
+                    .spacing(30),
+                )
+                .spacing(16),
         )
-        .padding(26)
+        .padding(iced::Padding::new(26.0).top(16))
         .into()
     }
 
@@ -194,25 +212,35 @@ impl App {
             Link::Searching => ("Recherche…", theme().power),
             Link::None => ("Non choisi", theme().dim),
         };
+        // Une mesure suffit à dire que le capteur est connecté.
+        let shown = match value.get().filter(|_| !self.demo).map(|v| format!("{v:.0} {unit}")) {
+            Some(v) if state == "Connecté" => v,
+            Some(v) if state == "ANT+" => format!("ANT+ · {v}"),
+            _ => state.into(),
+        };
         let mut c = column![row![
             text(title).font(MEDIUM).size(17),
             Space::new().width(Length::Fill),
-            text(state).size(15).color(col)
+            text(shown).size(15).color(col)
         ]]
         .spacing(7);
         if self.demo {
             return c.push(text("Simulé").size(15).color(theme().dim)).into();
         }
         if let Some(d) = saved {
-            let v = value.get().map(|v| format!("{v:.0} {unit}"));
-            c = c.push(row![text(label(r, d)).size(15).color(theme().dim).width(Length::Fill), text(v.unwrap_or_default()).size(15)]);
+            c = c.push(
+                row![
+                    text(label(r, d)).size(15).color(theme().dim).width(Length::Fill),
+                    small("Changer", Msg::Sensor(r, None)).style(ghost).padding([2, 0]),
+                ]
+                .spacing(8),
+            );
             let other = if self.spare { &self.set.trainer } else { &self.set.secours };
             let other = other.as_ref().filter(|_| r == Role::Trainer).map(|d| if d.wifi() { "Wi-Fi" } else { "Bluetooth" });
             let spares: Vec<_> = other.into_iter().chain((ant && state != "ANT+").then_some("ANT+")).collect();
             if !spares.is_empty() {
                 c = c.push(text(format!("En secours : {}", spares.join(", "))).size(14).color(theme().dim));
             }
-            c = c.push(small("Changer", Msg::Sensor(r, None)));
         } else {
             let mut any = false;
             for (_, d) in self.found.iter().filter(|f| f.0 == r) {

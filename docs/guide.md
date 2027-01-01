@@ -49,8 +49,9 @@ Catégorie « Test FTP ». Le bilan donne la FTP estimée, et « Utiliser … W 
 - Arrêt du pédalage pendant 3 s : pause automatique. Tu repars en pédalant.
 - Cadence sous 50 pendant 4 s : la résistance est divisée par deux jusqu'à ce que tu repasses 65. Ces valeurs se changent dans « Réglages », et cette protection anti-blocage peut y être coupée. Le changement vaut pour la prochaine séance.
 - Cadence à 0 alors que le home trainer mesure des watts : elle s'affiche « – » et la résistance reste normale. Certains home trainers la laissent ainsi après un arrêt.
-- Changement de bloc : dans les 5 dernières secondes, le temps restant passe en jaune et la suite s'affiche avec un compte à rebours. Un bip sonne à 3, 2 et 1 s, aussi en mode mini. Il se coupe dans « Réglages ».
-- Capteur perdu : reconnexion en continu, sans toucher à l'autre capteur.
+- Changement de bloc : dans les 5 dernières secondes, le temps restant et la suite passent en jaune. Un bip sonne à 3, 2 et 1 s, aussi en mode mini. Il se coupe dans « Réglages ».
+- Capteur perdu : reconnexion en continu, sans toucher à l'autre capteur. En séance, l'état d'un capteur ne s'affiche en haut que s'il y a un problème.
+- « Terminer » n'apparaît qu'à l'arrêt ou en pause, pour ne pas finir la séance par erreur.
 - Activité enregistrée toutes les minutes en `.tcx` (Garmin Connect, Strava).
 
 Tout est dans `Documents\SimplyHomeRide` : `seances`, `activites`, `reglages.json`. Dans « Réglages », « Changer de dossier » lit les séances dans un autre dossier, sans les copier ; « Importer » copie alors dans celui-ci. Le dossier `Documents\Moulinette` des premières versions est repris au premier lancement.
@@ -61,7 +62,7 @@ Dans « Réglages », choisis **Sombre**, **Clair** ou **Noir**. Le changement e
 
 ## Mises à jour
 
-Au démarrage, SimplyHomeRide demande à GitHub s'il existe une version plus récente. Si oui, l'accueil l'indique au-dessus de ta FTP.
+Au démarrage, SimplyHomeRide demande à GitHub s'il existe une version plus récente. Si oui, un bandeau l'indique en haut de l'accueil.
 
 - **Application installée** : « Installer et relancer » télécharge la nouvelle version, l'installe et rouvre SimplyHomeRide. Tes réglages, séances et activités sont conservés.
 - **Version portable** : « Télécharger » ouvre la page de la version ; remplace l'ancien fichier par le nouveau.
@@ -72,11 +73,11 @@ Au démarrage, SimplyHomeRide demande à GitHub s'il existe une version plus ré
 
 - **Charge (TSS)** et **calories** s'affichent pendant la séance et dans le bilan. La charge dépend de ta FTP : garde-la à jour.
 - Les calories sont estimées à partir du travail fourni sur les pédales : 1 kJ ≈ 1 kcal, pour un rendement du corps d'environ 24 %. Le poids n'entre pas dans le calcul.
-- **W/kg** : affichés à côté de la FTP, sous la puissance en séance et dans le bilan, si tu as indiqué ton poids. Vide la case pour les masquer.
+- **W/kg** : affichés à côté de la FTP en haut de l'accueil, sous la puissance en séance et dans le bilan, si tu as indiqué ton poids. Vide la case pour les masquer.
 
 ## Moyennes
 
-Sous la puissance, le cardio et la cadence : la moyenne des 5 dernières minutes, puis celle de toute la séance (en violet, celles du capteur de puissance). Celle de la séance suit les règles du bilan : les secondes sans pédaler ne comptent pas dans la cadence.
+Au-dessus des courbes de puissance, de cardio et de cadence : la moyenne des 5 dernières minutes, puis celle de toute la séance (en violet, celles du capteur de puissance). Celle de la séance suit les règles du bilan : les secondes sans pédaler ne comptent pas dans la cadence.
 
 ## Cardio et cadence
 
@@ -91,7 +92,7 @@ Pour trouver ta **FC max**, le plus fiable est la valeur la plus haute vue sur u
 
 Dans « Capteurs », choisis ton capteur de puissance Bluetooth (pédales, manivelle, moyeu). Il est facultatif.
 
-- À côté de la grande puissance du home trainer : celle du capteur, en violet, avec l'écart en %.
+- Sous la grande puissance du home trainer : celle du capteur, en violet, avec l'écart en %.
 - Les deux courbes sont superposées sur le profil de la séance et sur les cinq dernières minutes : home trainer en blanc sur le profil (noir avec le thème clair) et en jaune en bas, capteur en violet.
 - Le bilan montre aussi les deux courbes, et donne les deux moyennes, sur les secondes où les deux ont mesuré.
 - **Le home trainer reste la seule référence** pour l'ERG, la pause automatique, la charge (TSS) et le fichier `.tcx`. Perdre le capteur ne change rien à la séance.

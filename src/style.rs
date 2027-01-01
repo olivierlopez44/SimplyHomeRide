@@ -1,7 +1,7 @@
 //! Couleurs, polices et petits éléments communs à tous les écrans.
 use crate::app::Msg;
-use iced::widget::{button, column, container, text};
-use iced::{Background, Border, Color, Element, Font, Theme};
+use iced::widget::{button, column, container, row, text};
+use iced::{Alignment, Background, Border, Color, Element, Font, Theme};
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -163,6 +163,29 @@ pub fn small<'a>(t: impl text::IntoFragment<'a>, m: Msg) -> button::Button<'a, M
     })
 }
 
+/// Icônes fournies avec Windows 10 et 11.
+const ICONS: Font = Font::with_name("Segoe MDL2 Assets");
+pub const GEAR: char = '\u{E713}';
+pub const PULSE: char = '\u{E9D9}';
+
+/// Action secondaire précédée d'une icône.
+pub fn with_icon<'a>(icon: char, t: &'a str, m: Msg) -> button::Button<'a, Msg> {
+    button(row![text(icon).font(ICONS).size(15), text(t).size(15).wrapping(text::Wrapping::None)].spacing(7).align_y(Alignment::Center))
+        .padding([7, 13])
+        .on_press(m)
+        .style(ghost)
+}
+
+/// Action secondaire : sans fond, pour ne pas concurrencer les autres boutons.
+pub fn ghost(_: &Theme, s: button::Status) -> button::Style {
+    button::Style {
+        background: (s == button::Status::Hovered).then_some(Background::Color(theme().button)),
+        text_color: theme().dim,
+        border: Border { radius: 5.0.into(), ..Default::default() },
+        ..Default::default()
+    }
+}
+
 /// Bouton principal : jaune à texte sombre, quel que soit le thème.
 pub fn primary(_: &Theme, s: button::Status) -> button::Style {
     const YELLOW: Color = rgb(0xF2C14E);
@@ -214,6 +237,7 @@ mod tests {
             for back in [c.button, c.hovered, c.picked] {
                 assert!(contrast(c.ink, back) >= 4.5, "{look} : bouton");
             }
+            assert!(contrast(c.dim, c.button) >= 4.5, "{look} : bouton discret survolé, {:.1}", contrast(c.dim, c.button));
             assert!(contrast(c.dim, c.picked) >= 4.5, "{look} : séance choisie, {:.1}", contrast(c.dim, c.picked));
         }
     }
