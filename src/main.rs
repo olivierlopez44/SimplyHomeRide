@@ -44,18 +44,7 @@ fn main() -> iced::Result {
         .run()
 }
 
-/// Icône dessinée : cinq barres, comme un profil de séance.
+/// Pixels de `assets/icon-small.svg` en 32 × 32.
 fn icon() -> Option<window::Icon> {
-    const N: usize = 64;
-    let mut px = vec![0u8; N * N * 4];
-    let bars = [(14, 0x5D6B78), (30, 0x46A872), (50, 0xDE7A3C), (24, 0x3F8FC9), (42, 0xD9A93A)];
-    for (i, (h, c)) in bars.iter().enumerate() {
-        for y in 58 - h..58 {
-            for x in 4 + i * 12..4 + i * 12 + 9 {
-                let k = (y * N + x) * 4;
-                px[k..k + 4].copy_from_slice(&[(c >> 16) as u8, (c >> 8) as u8, *c as u8, 255]);
-            }
-        }
-    }
-    window::icon::from_rgba(px, N as u32, N as u32).ok()
+    window::icon::from_rgba(include_bytes!("../assets/icon-32.rgba").to_vec(), 32, 32).ok()
 }

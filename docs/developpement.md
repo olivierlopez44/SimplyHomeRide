@@ -43,6 +43,8 @@ cargo packager --release --formats nsis    # target/packager/*-setup.exe
 
 L'installeur est pour l'utilisateur courant, sans droits admin. L'icône vient de `assets/icon.ico`, intégrée par `build.rs`.
 
+Le logo est dessiné dans `assets/icon.svg`, et sans rayons dans `assets/icon-small.svg` pour 32 px et moins. Après une retouche, réexporter `icon.png` (256 px), `icon.ico` (16 à 256 px) et `icon-32.rgba` (icône de la fenêtre, pixels RGBA bruts).
+
 ## Intégration continue
 
 `.github/workflows/ci.yml` teste et construit l'installeur à chaque push sur `main`. Pousser un tag `v…` crée en plus une Release GitHub.

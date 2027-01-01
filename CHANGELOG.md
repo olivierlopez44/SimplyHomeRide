@@ -3,6 +3,11 @@
 Affiché dans l'application après chaque mise à jour, et repris dans la Release GitHub.
 La version de `Cargo.toml` vient en premier. Une ligne par nouveauté, sans mise en forme.
 
+## 0.5.1
+
+- Nouveau logo : une maison dont les barres sont celles d'une séance, avec une roue de vélo devant.
+- Icône plus nette dans la barre des tâches et les petites tailles.
+
 ## 0.5.0
 
 - Écran de séance plus clair : quatre cartes, avec la cible juste sous la puissance et la suite sous le temps restant.
