@@ -70,7 +70,7 @@ Le home trainer doit être compatible **FTMS**, le protocole standard des modèl
 
 - **37 séances intégrées**, de 40 min à 2 h : endurance, seuil, PMA, puissance, cadence, montagne et triathlon.
 - **4 tests FTP** : rampe, 20 min, 2 × 8 min ou 1 h, avec la FTP estimée à la fin.
-- **Tes propres séances**, au format Zwift (`.zwo`) ou [JSON](docs/guide.md#format-des-séances).
+- **Tes propres séances**, [créées dans l'appli](docs/guide.md#créer-ou-modifier-une-séance), ou importées au format Zwift (`.zwo`) ou [JSON](docs/guide.md#format-des-séances).
 
 **Les mesures**
 

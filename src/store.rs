@@ -142,16 +142,33 @@ pub fn import(p: &Path, d: &Path) -> Result<PathBuf, String> {
     if p.parent() == Some(d) {
         return Ok(p.into());
     }
-    let stem = p.file_stem().unwrap_or_default().to_string_lossy();
-    let ext = p.extension().unwrap_or_default().to_string_lossy();
+    let to = free(d, &p.file_stem().unwrap_or_default().to_string_lossy(), &p.extension().unwrap_or_default().to_string_lossy());
+    std::fs::copy(p, &to).map_err(|e| e.to_string())?;
+    Ok(to)
+}
+
+/// Premier nom libre dans `d` : `nom.json`, puis `nom 2.json`…
+fn free(d: &Path, stem: &str, ext: &str) -> PathBuf {
     let mut to = d.join(format!("{stem}.{ext}"));
     let mut n = 2;
     while to.exists() {
         to = d.join(format!("{stem} {n}.{ext}"));
         n += 1;
     }
-    std::fs::copy(p, &to).map_err(|e| e.to_string())?;
-    Ok(to)
+    to
+}
+
+/// Fichier d'une nouvelle séance, d'après son nom, sans ce que Windows refuse.
+pub fn new_workout(d: &Path, name: &str) -> PathBuf {
+    let stem: String = name.chars().map(|c| if c.is_control() || "<>:\"/\\|?*".contains(c) { '-' } else { c }).collect();
+    let stem = stem.trim_matches([' ', '.']);
+    free(d, if stem.is_empty() { "seance" } else { stem }, "json")
+}
+
+/// Écrit à côté puis renomme : une coupure ne peut pas abîmer le fichier précédent.
+pub fn replace(p: &Path, content: &str) -> std::io::Result<()> {
+    let tmp = p.with_extension("tmp");
+    std::fs::write(&tmp, content).and_then(|_| std::fs::rename(&tmp, p))
 }
 
 pub fn open(p: &Path) {
@@ -280,6 +297,20 @@ mod tests {
         let mut embedded: Vec<String> = MANUAL.iter().map(|m| m.0.to_string()).collect();
         (expected.sort(), embedded.sort());
         assert_eq!(expected, embedded);
+        fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn nouvelle_seance_sans_ecraser() {
+        let d = std::env::temp_dir().join(format!("simplyhomeride-seance-{}", std::process::id()));
+        fs::create_dir_all(&d).unwrap();
+        let p = new_workout(&d, "Seuil 3/4 : dur ?");
+        assert_eq!(p, d.join("Seuil 3-4 - dur -.json"));
+        replace(&p, "a").unwrap();
+        assert_eq!(new_workout(&d, "Seuil 3/4 : dur ?"), d.join("Seuil 3-4 - dur - 2.json"));
+        replace(&p, "b").unwrap();
+        assert_eq!((fs::read_to_string(&p).unwrap().as_str(), fs::read_dir(&d).unwrap().count()), ("b", 1));
+        assert_eq!(new_workout(&d, ".."), d.join("seance.json"));
         fs::remove_dir_all(d).unwrap();
     }
 

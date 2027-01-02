@@ -164,14 +164,19 @@ pub fn small<'a>(t: impl text::IntoFragment<'a>, m: Msg) -> button::Button<'a, M
 }
 
 /// Icônes fournies avec Windows 10 et 11.
-const ICONS: Font = Font::with_name("Segoe MDL2 Assets");
+pub const SYMBOLS: Font = Font::with_name("Segoe MDL2 Assets");
 pub const GEAR: char = '\u{E713}';
 pub const PULSE: char = '\u{E9D9}';
 pub const HELP: char = '\u{E897}';
+pub const UP: char = '\u{E70E}';
+pub const DOWN: char = '\u{E70D}';
+pub const COPY: char = '\u{E8C8}';
+pub const DELETE: char = '\u{E74D}';
+pub const REPEAT: char = '\u{E8EE}';
 
 /// Action secondaire précédée d'une icône.
 pub fn with_icon<'a>(icon: char, t: &'a str, m: Msg) -> button::Button<'a, Msg> {
-    button(row![text(icon).font(ICONS).size(15), text(t).size(15).wrapping(text::Wrapping::None)].spacing(7).align_y(Alignment::Center))
+    button(row![text(icon).font(SYMBOLS).size(15), text(t).size(15).wrapping(text::Wrapping::None)].spacing(7).align_y(Alignment::Center))
         .padding([7, 13])
         .on_press(m)
         .style(ghost)
@@ -208,6 +213,16 @@ pub fn panel(_: &Theme) -> container::Style {
     container::Style {
         background: Some(Background::Color(theme().panel)),
         border: Border { radius: 8.0.into(), ..Default::default() },
+        ..Default::default()
+    }
+}
+
+/// Bulle d'aide d'une icône.
+pub fn bubble(_: &Theme) -> container::Style {
+    container::Style {
+        background: Some(Background::Color(theme().hovered)),
+        text_color: Some(theme().ink),
+        border: Border { radius: 5.0.into(), ..Default::default() },
         ..Default::default()
     }
 }

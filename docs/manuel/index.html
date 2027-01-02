@@ -120,6 +120,7 @@ SimplyHomeRide
 <a href="#ftp">Trouver ta FTP</a>
 <h2>À chaque séance</h2>
 <a href="#choisir">Choisir une séance</a>
+<a href="#creer">Créer une séance</a>
 <a href="#seance">Pendant la séance</a>
 <a href="#erg">Comprendre le mode ERG</a>
 <a href="#fin">Arrêter et voir le bilan</a>
@@ -134,7 +135,7 @@ SimplyHomeRide
 <a href="#mesures">Comprendre les mesures</a>
 <a href="#capteur">Capteur de puissance</a>
 <a href="#secours">Liaisons de secours</a>
-<a href="#format">Écrire une séance</a>
+<a href="#format">Format des séances</a>
 <a href="#maj">Mises à jour</a>
 <a href="#donnees">Tes données</a>
 <h2>Aide-mémoire</h2>
@@ -152,9 +153,9 @@ SimplyHomeRide
 <section id="fenetre">
 <h3>L'accueil</h3>
 <div class="stage"><div class="cam"><img src="films/seance-1.png" alt="Accueil : séances à gauche, aperçu au centre, capteurs à droite.">
-<span class="pin" style="left:12.5%;top:10.7%">1</span><span class="pin" style="left:54%;top:46%">2</span><span class="pin" style="left:92%;top:12.9%">3</span><span class="pin" style="left:46%;top:93%">4</span><span class="pin" style="left:53.5%;top:4.3%">5</span></div></div>
+<span class="pin" style="left:9.9%;top:21.2%">1</span><span class="pin" style="left:54%;top:46%">2</span><span class="pin" style="left:92%;top:12.9%">3</span><span class="pin" style="left:46%;top:93%">4</span><span class="pin" style="left:53.5%;top:4.3%">5</span></div></div>
 <ol class="zones">
-<li><b>Séances</b>&nbsp;: les tiennes, puis la bibliothèque.</li>
+<li><b>Séances</b>&nbsp;: les tiennes, puis la bibliothèque. «&nbsp;Créer&nbsp;» en ajoute une, «&nbsp;Importer&nbsp;» lit un fichier.</li>
 <li><b>Aperçu</b>&nbsp;: ce que tu vas faire, avec les puissances calculées pour toi.</li>
 <li><b>Capteurs</b>&nbsp;: home trainer, ceinture cardio, capteur de puissance.</li>
 <li><b>Démarrer</b>&nbsp;: inactif tant qu'il manque quelque chose, et la raison est écrite à côté.</li>
@@ -219,6 +220,19 @@ SimplyHomeRide
 <ul><li>Pour reprendre en douceur, trie par charge et commence par le haut de la liste.</li></ul>
 </section>
 
+<section id="creer">
+<h3>Créer ou modifier une séance</h3>
+<figure data-film="creer"><img src="films/creer-9.png" loading="lazy" alt="Création d'une séance : blocs, répétitions et profil."><figcaption>Créer sa propre séance.</figcaption></figure>
+<ul>
+<li><b>Type</b>&nbsp;: «&nbsp;Constant&nbsp;» garde la même puissance, «&nbsp;Progressif&nbsp;» va d'une puissance à une autre, «&nbsp;Libre&nbsp;» n'a pas de cible.</li>
+<li><b>Durée</b>&nbsp;: <code>5:00</code> ou <code>5</code> pour cinq minutes, <code>0:30</code> pour trente secondes.</li>
+<li><b>Puissance</b>&nbsp;: clique sur «&nbsp;%&nbsp;FTP&nbsp;» pour passer en watts. Pour une séance à partager, reste en&nbsp;%.</li>
+<li><b>Répéter</b>&nbsp;: «&nbsp;+&nbsp;Intervalles&nbsp;» ajoute un groupe effort et récupération. La flèche en boucle d'un bloc le transforme en groupe.</li>
+<li><b>À droite de chaque bloc</b>&nbsp;: monter, descendre, dupliquer, supprimer.</li>
+<li>Une séance fournie ou un fichier <code>.zwo</code> ne change jamais&nbsp;: tu modifies une copie, rangée dans «&nbsp;Mes séances&nbsp;».</li>
+</ul>
+</section>
+
 <section id="seance">
 <h3>Pendant la séance</h3>
 <figure data-film="seance"><img src="films/seance-1.png" loading="lazy" alt="Départ d'une séance et changement de bloc."><figcaption>Choisis, démarre, pédale.</figcaption></figure>
@@ -270,7 +284,7 @@ SimplyHomeRide
 <ul>
 <li><b>Un dossier commun au club</b>&nbsp;: s'il est partagé (OneDrive, Google Drive, Dropbox…) et synchronisé sur ton PC, choisis-le dans «&nbsp;Réglages&nbsp;», «&nbsp;Changer de dossier&nbsp;». Les nouvelles séances apparaissent au démarrage, ou avec «&nbsp;Relire&nbsp;». Les sous-dossiers ne sont pas lus.</li>
 <li>Attention&nbsp;: «&nbsp;Importer&nbsp;» copie alors dans ce dossier, donc chez tout le monde.</li>
-<li><b>Créer une séance</b>&nbsp;: avec un éditeur qui exporte en <code>.zwo</code>, ou <a href="#format">à la main</a>.</li>
+<li><b>Envoyer la tienne</b>&nbsp;: une <a href="#creer">séance créée</a> est un fichier <code>.json</code> à son nom, dans <code>Documents\SimplyHomeRide\seances</code>.</li>
 <li>D'un fichier <code>.zwo</code>, seul le premier message de chaque bloc est affiché. Les formats <code>.erg</code>, <code>.mrc</code> et <code>.fit</code> ne sont pas lus.</li>
 </ul>
 </section>
@@ -349,7 +363,8 @@ SimplyHomeRide
 </section>
 
 <section id="format">
-<h3>Écrire une séance</h3>
+<h3>Format des séances</h3>
+<p>Le plus simple est de <a href="#creer">la créer dans l'appli</a>. Voici le format du fichier, pour un script ou un échange.</p>
 <pre><code>{
   "nom": "Seuil 2 × 15",
   "description": "Facultatif",

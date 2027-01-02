@@ -6,7 +6,7 @@ FILMS["importer"] = [
     ],
     "clic": true,
     "curseur": [
-      25.9,
+      20.4,
       10.8
     ],
     "texte": "On t'a envoyé une séance ? Clique sur « Importer », et choisis le fichier.",

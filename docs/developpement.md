@@ -8,12 +8,13 @@ Pour l'utilisation, voir le [manuel](guide.md).
 |---|---|
 | `src/main.rs` | lancement de la fenêtre |
 | `src/app.rs` | état de l'application et réaction aux messages |
-| `src/view/` | un module par écran : accueil, réglages, quoi de neuf, séance, bilan, diagnostic |
+| `src/view/` | un module par écran : accueil, éditeur, réglages, quoi de neuf, séance, bilan, diagnostic |
 | `src/style.rs` | couleurs, polices, boutons |
 | `src/charts.rs` | profil de séance et courbes |
 | `src/session.rs` | déroulé, pauses, consigne, bilan, export TCX |
 | `src/library.rs` | liste des séances : dossier, bibliothèque, filtres et tri |
-| `src/workout.rs` | lecture des séances JSON et `.zwo` |
+| `src/workout.rs` | lecture des séances JSON et `.zwo`, écriture en JSON |
+| `src/editor.rs` | création et modification d'une séance : saisie et conversion en blocs |
 | `src/ble.rs` | connexion et reconnexion des capteurs, simulateur |
 | `src/libusb0.rs` | clé ANT+ restée sur son pilote d'origine (Windows) |
 | `src/wifi.rs` | home trainer en Wi-Fi : recherche, connexion et reconnexion |

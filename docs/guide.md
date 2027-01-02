@@ -6,7 +6,7 @@ Pour apprendre par l'image, clique sur « Aide » dans SimplyHomeRide : le manue
 
 **Pour commencer** : [Ce qu'il te faut](#ce-quil-te-faut) · [Installer](#installer) · [Ta première séance](#ta-première-séance) · [Trouver ta FTP](#trouver-ta-ftp) · [Pédaler en ERG](#pédaler-en-erg)
 
-**À chaque séance** : [Choisir une séance](#choisir-une-séance) · [L'écran de séance](#lécran-de-séance) · [Strava et Garmin Connect](#envoyer-la-séance-sur-strava-ou-garmin-connect)
+**À chaque séance** : [Choisir une séance](#choisir-une-séance) · [Créer une séance](#créer-ou-modifier-une-séance) · [L'écran de séance](#lécran-de-séance) · [Strava et Garmin Connect](#envoyer-la-séance-sur-strava-ou-garmin-connect)
 
 **En club** : [Partager des séances](#partager-des-séances) · [Rouler à plusieurs](#rouler-à-plusieurs)
 
@@ -132,6 +132,19 @@ La liste montre d'abord les séances de ton dossier, puis la bibliothèque : 37 
 
 Pour reprendre en douceur, trie par charge et commence par le haut de la liste.
 
+## Créer ou modifier une séance
+
+Sur l'accueil, « Créer » part d'un modèle : échauffement, intervalles, retour au calme. « Modifier », à côté du nom d'une séance, l'ouvre de la même façon. Une séance fournie ou un fichier `.zwo` ne change jamais : tu modifies une copie.
+
+- **Type** : « Constant » garde la même puissance, « Progressif » va d'une puissance à une autre, « Libre » n'a pas de cible, comme sur du plat.
+- **Durée** : `5:00` ou `5` pour cinq minutes, `0:30` pour trente secondes.
+- **Puissance** : en % de ta FTP, ou en watts en cliquant sur « % FTP ». Pour une séance à partager, reste en % : chacun la fera à son niveau. « Pour toi » donne le résultat avec ta FTP.
+- **Cadence** et **message** : facultatifs, ils s'affichent pendant le bloc.
+- **Répéter** : « + Intervalles » ajoute un groupe effort et récupération. La flèche en boucle d'un bloc le transforme en groupe, et « + Bloc » dans le groupe l'agrandit.
+- **Icônes** à droite : monter, descendre, dupliquer, supprimer.
+
+« Enregistrer » la range dans « Mes séances ». Si ce dossier est partagé avec le club, la modification l'est aussi.
+
 ## L'écran de séance
 
 ![Séance en cours](captures/seance.png)
@@ -181,7 +194,7 @@ SimplyHomeRide lit les fichiers `.zwo` (le format de Zwift) et `.json`. Les puis
 
 - **Recevoir une séance** : enregistre le fichier sur ton PC, clique sur « Importer » et choisis-le. Elle apparaît dans « Mes séances ».
 - **Un dossier commun au club** : si le club a un dossier partagé (OneDrive, Google Drive, Dropbox…) synchronisé sur ton PC, choisis-le dans « Réglages », « Changer de dossier ». Les nouvelles séances apparaissent au démarrage, ou avec « Relire ». Les sous-dossiers ne sont pas lus. Attention : « Importer » copie alors dans ce dossier, donc chez tout le monde.
-- **Créer une séance** : avec un éditeur qui exporte en `.zwo`, ou à la main en [JSON](#format-des-séances).
+- **Envoyer la tienne** : c'est un fichier `.json` à son nom, dans `Documents\SimplyHomeRide\seances`.
 
 D'un fichier `.zwo`, seul le premier message de chaque bloc est affiché. Les formats `.erg`, `.mrc` et `.fit` ne sont pas lus.
 
@@ -335,7 +348,7 @@ Le dossier `Documents\Moulinette` des premières versions est repris au premier 
 
 ## Format des séances
 
-Fichiers `.zwo` (Zwift) ou `.json` :
+Le plus simple est de [créer la séance dans l'appli](#créer-ou-modifier-une-séance). Sinon, fichiers `.zwo` (Zwift) ou `.json` :
 
 ```json
 {

@@ -389,6 +389,53 @@ film!(choisir, Film::ready("choisir", 200.0), |v| {
     v.shot("Son profil, sa durée, sa charge, et les puissances calculées pour toi.");
 });
 
+film!(creer, Film::ready("creer", 200.0), |v| {
+    use crate::editor::{Edit, Field::*};
+    // Un vrai enregistrement, dans un dossier à part.
+    let folder = root().join("target/manuel/seances");
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    v.a.set.seances = Some(folder.clone());
+    let at = v.pos("Créer", 0);
+    v.focus(1.4, 300.0, 250.0);
+    v.click("Pour ta propre séance, clique sur « Créer ».", at);
+    v.wide();
+    v.at = Point::new(590.0, 420.0);
+    v.shot("Tu pars d'un modèle : échauffement, intervalles, retour au calme.");
+    v.press("Donne-lui un nom.", Point::new(420.0, 92.0));
+    let _ = v.a.update(Msg::Edit(Edit::Name("Mes 6 × 3 minutes".into())));
+    v.quick(1500);
+    let at = v.pos("fois", 0) - Vector::new(45.0, 0.0);
+    v.focus(1.3, 400.0, 500.0);
+    v.press("Change ce que tu veux : le nombre de répétitions…", at);
+    let _ = v.a.update(Msg::Edit(Edit::Times(1, "6".into())));
+    v.quick(1500);
+    v.press("… la durée, et la puissance en % de ta FTP. À côté, ce que ça donne pour toi.", at + Vector::new(75.0, 38.0));
+    let _ = v.a.update(Msg::Edit(Edit::Set(1, 0, Dur("3:00".into()))));
+    v.quick(1000);
+    let _ = v.a.update(Msg::Edit(Edit::Set(1, 0, From("110".into()))));
+    v.quick(2500);
+    v.wide();
+    let at = v.pos("Enregistrer", 0);
+    v.click("Le profil et la charge suivent. « Enregistrer », et c'est prêt.", at);
+    let at = v.pos("Modifier", 0);
+    v.click("Pour la retoucher : « Modifier ». Sur une séance fournie, tu modifies une copie.", at);
+    // Le même fichier est remplacé ; une saisie non enregistrée demande confirmation.
+    for m in [Msg::Edit(Edit::Times(1, "5".into())), Msg::SaveWorkout] {
+        let _ = v.a.update(m);
+    }
+    let files = store::files(&folder);
+    assert_eq!(files, [folder.join("Mes 6 × 3 minutes.json")]);
+    assert_eq!(workout::load(&files[0]).unwrap().steps.len(), 12);
+    assert_eq!(v.a.list[v.a.picked].path.as_ref(), files.first());
+    for m in [Msg::Modify, Msg::Edit(Edit::Remove(0, None)), Msg::Leave] {
+        let _ = v.a.update(m);
+    }
+    assert!(v.a.edit.is_some());
+    let _ = v.a.update(Msg::Leave);
+    assert!(v.a.edit.is_none());
+});
+
 film!(fin, Film::ready("fin", 200.0), |v| {
     v.pick("Sweet spot 3 × 12");
     let _ = v.a.update(Msg::Start);

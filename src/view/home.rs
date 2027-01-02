@@ -65,6 +65,7 @@ impl App {
                 text("Séances").font(BOLD).size(22).width(Length::Fill),
                 small("Relire", Msg::Reload).style(ghost),
                 small("Importer", Msg::Import),
+                small("Créer", Msg::Create),
             ]
             .spacing(6)
             .align_y(Alignment::Center),
@@ -111,7 +112,7 @@ impl App {
                     ""
                 };
                 let about = column![
-                    text(&w.name).font(BOLD).size(30),
+                    row![text(&w.name).font(BOLD).size(30).width(Length::Fill), small("Modifier", Msg::Modify)].spacing(12),
                     text(&w.description).size(17).color(theme().dim),
                     row![
                         fact("Durée", clock(w.total())),
@@ -141,7 +142,7 @@ impl App {
             Some(Err(e)) => column![text("Séance illisible").font(BOLD).size(28), text(e.clone()).size(17).color(theme().heart)]
                 .spacing(10)
                 .into(),
-            None => text("Aucune séance. Importe un fichier .json ou .zwo.").size(18).color(theme().dim).into(),
+            None => text("Aucune séance. Crée la tienne, ou importe un fichier .json ou .zwo.").size(18).color(theme().dim).into(),
         };
 
         let mut right = column![
@@ -282,23 +283,11 @@ fn label(r: Role, d: &ble::Device) -> String {
     }
 }
 
-/// Résumé lisible de la séance : les motifs « effort / récup » répétés sont regroupés.
+/// Résumé lisible de la séance : les motifs répétés sont regroupés.
 fn groups(steps: &[workout::Step], ftp: f32) -> Vec<(String, String)> {
     let d = |s: &workout::Step| format!("{} à {}", clock(s.dur), s.label(ftp)).replace("à libre", "libre");
-    let mut out = vec![];
-    let mut i = 0;
-    while i < steps.len() {
-        let mut n = 1;
-        while i + 2 * n + 1 < steps.len() && steps[i + 2 * n..i + 2 * n + 2] == steps[i..i + 2] {
-            n += 1;
-        }
-        if n > 1 {
-            out.push((format!("{n} ×"), format!("{}, puis {}", d(&steps[i]), d(&steps[i + 1]))));
-            i += 2 * n;
-        } else {
-            out.push((String::new(), d(&steps[i])));
-            i += 1;
-        }
-    }
-    out
+    workout::fold(steps)
+        .into_iter()
+        .map(|(n, s)| (if n > 1 { format!("{n} ×") } else { String::new() }, s.iter().map(d).collect::<Vec<_>>().join(", puis ")))
+        .collect()
 }

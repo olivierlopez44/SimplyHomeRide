@@ -1,6 +1,7 @@
 //! État de l'application et réaction à chaque message.
 use crate::ble::{self, Cmd, Device, Event, Link, Role};
 use crate::diag::{Diag, Radio};
+use crate::editor::{Edit, Editor};
 use crate::journal;
 use crate::library::{self, Entry, Filter, Sort, Span};
 use crate::proto::{BikeData, Target};
@@ -34,6 +35,17 @@ pub enum Msg {
     Folder(Option<PathBuf>),
     OpenFolder,
     Reload,
+    /// Nouvelle séance.
+    Create,
+    /// Modifier la séance choisie, ou une copie si elle n'est pas à l'utilisateur.
+    Modify,
+    Edit(Edit),
+    SaveWorkout,
+    /// Quitter l'éditeur ; à confirmer si la saisie serait perdue.
+    Leave,
+    Stay,
+    /// Champ suivant ou précédent.
+    Focus(bool),
     Ftp(String),
     Weight(String),
     HrMax(String),
@@ -129,6 +141,7 @@ pub struct App {
     pub demo: bool,
     pub settings: bool,
     pub news: bool,
+    pub edit: Option<Editor>,
     pub newer: Option<Update>,
     pub downloading: bool,
     pub diag: Option<Diag>,
@@ -194,6 +207,7 @@ impl App {
             demo: false,
             settings: false,
             news,
+            edit: None,
             newer: None,
             downloading: false,
             diag: None,
@@ -396,12 +410,16 @@ impl App {
                 store::dir("activites").join(format!("{when}.tcx"))
             })
             .clone();
-        // Écriture à côté puis renommage : une coupure ne peut pas abîmer le fichier précédent.
-        let tmp = path.with_extension("tmp");
-        self.notice = std::fs::write(&tmp, r.tcx())
-            .and_then(|_| std::fs::rename(&tmp, &path))
-            .err()
-            .map(|e| format!("Enregistrement impossible : {e}"));
+        self.notice = store::replace(&path, &r.tcx()).err().map(|e| format!("Enregistrement impossible : {e}"));
+    }
+
+    /// Relit les séances et choisit celle de ce fichier.
+    fn show(&mut self, p: Option<PathBuf>) {
+        self.list = library::read(&self.set.folder());
+        self.filter = Filter::default();
+        if let Some(i) = p.and_then(|p| self.list.iter().position(|e| e.path.as_ref() == Some(&p))) {
+            self.picked = i;
+        }
     }
 
     fn begin(&mut self, w: Workout, comparing: bool) {
@@ -552,12 +570,44 @@ impl App {
                             }
                         }
                     }
-                    self.list = library::read(&self.set.folder());
-                    self.filter = Filter::default();
-                    if let Some(i) = last.and_then(|p| self.list.iter().position(|e| e.path.as_ref() == Some(&p))) {
-                        self.picked = i;
-                    }
+                    self.show(last);
                 }
+            }
+            Msg::Create => self.edit = Some(Editor::new()),
+            Msg::Modify => {
+                if let Some(Entry { path, workout: Ok(w) }) = self.list.get(self.picked) {
+                    self.edit = Some(Editor::open(w, path.clone()));
+                }
+            }
+            Msg::Edit(e) => {
+                let Some(ed) = &mut self.edit else { return Task::none() };
+                let added = matches!(e, Edit::AddBlock | Edit::AddIntervals);
+                ed.apply(e, self.set.ftp);
+                if added {
+                    return iced::widget::operation::snap_to_end(crate::view::edit::BLOCKS);
+                }
+            }
+            Msg::SaveWorkout => {
+                let folder = self.set.folder();
+                let Some(ed) = &mut self.edit else { return Task::none() };
+                let Ok(json) = ed.json() else { return Task::none() };
+                let p = ed.path.clone().unwrap_or_else(|| store::new_workout(&folder, &ed.name));
+                match store::replace(&p, &json) {
+                    Ok(()) => {
+                        self.edit = None;
+                        self.show(Some(p));
+                    }
+                    Err(e) => ed.error = Some(format!("Enregistrement impossible : {e}")),
+                }
+            }
+            Msg::Leave => match &mut self.edit {
+                Some(e) if e.changed && !e.leaving => e.leaving = true,
+                _ => self.edit = None,
+            },
+            Msg::Stay => self.edit.iter_mut().for_each(|e| e.leaving = false),
+            Msg::Focus(back) => {
+                use iced::widget::operation::{focus_next, focus_previous};
+                return if back { focus_previous() } else { focus_next() };
             }
             Msg::OpenFolder => store::open(&store::dir("")),
             Msg::Ftp(s) => {
@@ -613,8 +663,8 @@ impl App {
             }
             Msg::Downloaded(r) => {
                 self.downloading = false;
-                // Une séance a pu démarrer entre-temps : on ne la coupe pas.
-                if self.ride.is_none() {
+                // Une séance a pu démarrer, ou être en cours d'écriture : on ne la coupe pas.
+                if self.ride.is_none() && self.edit.is_none() {
                     match r.and_then(|p| update::install(&p)) {
                         Ok(()) => return self.update(Msg::Close),
                         Err(e) => {
@@ -773,6 +823,11 @@ impl App {
             Msg::Drag => return with_window(window::drag),
             Msg::Resized(s) => self.size = s,
             Msg::Close => {
+                // Une première fois, on prévient que la saisie serait perdue.
+                if let Some(e) = self.edit.as_mut().filter(|e| e.changed && !e.leaving) {
+                    e.leaving = true;
+                    return Task::none();
+                }
                 self.save();
                 // On relâche le home trainer avant de partir.
                 let _ = self.ble.target.send(Target::Idle);
@@ -788,9 +843,10 @@ impl App {
         let keys = event::listen_with(|e, status, _| match e {
             iced::Event::Window(window::Event::Resized(s)) => Some(Msg::Resized(s)),
             iced::Event::Window(window::Event::CloseRequested) => Some(Msg::Close),
-            iced::Event::Keyboard(keyboard::Event::KeyPressed { key, .. }) if status == event::Status::Ignored => {
+            iced::Event::Keyboard(keyboard::Event::KeyPressed { key, modifiers, .. }) if status == event::Status::Ignored => {
                 use keyboard::key::Named::*;
                 match key.as_ref() {
+                    keyboard::Key::Named(Tab) => Some(Msg::Focus(modifiers.shift())),
                     keyboard::Key::Named(Space) => Some(Msg::Pause),
                     keyboard::Key::Named(F11) => Some(Msg::Fullscreen),
                     keyboard::Key::Named(Escape) => Some(Msg::Escape),

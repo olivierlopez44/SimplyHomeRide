@@ -1,6 +1,7 @@
 //! Affichage : un module par écran, les mises en forme communes ici.
 mod diag;
 mod done;
+pub mod edit;
 mod home;
 mod news;
 mod ride;
@@ -13,7 +14,7 @@ use crate::library::{self, Sort, Span};
 use crate::session::{correction, Guard, Sample, Session, State};
 use crate::store;
 use crate::style::*;
-use crate::workout;
+use crate::workout::{self, clock};
 use iced::widget::{
     button, canvas, container, mouse_area, pick_list, row, scrollable, text, text_input, Column, Space,
 };
@@ -22,6 +23,7 @@ use iced::{alignment, Alignment, Background, Border, Color, Element, Length};
 impl App {
     pub fn view(&self) -> Element<'_, Msg> {
         match &self.ride {
+            None if self.edit.is_some() => self.editing(self.edit.as_ref().unwrap()),
             None if self.news => self.whats_new(),
             None if self.settings => self.settings(),
             None => self.diag.as_ref().map_or_else(|| self.home(), |d| self.diagnostic(d)),
@@ -55,15 +57,6 @@ fn gap(meter: f32, trainer: Option<f32>) -> Option<String> {
 fn versus(meter: f32, trainer: Option<f32>) -> String {
     let gap = gap(meter, trainer).map_or(String::new(), |g| format!(" ({g})"));
     format!("{meter:.0} W{gap}")
-}
-
-fn clock(s: f32) -> String {
-    let s = s.max(0.0).ceil() as u32;
-    if s >= 3600 {
-        format!("{}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
-    } else {
-        format!("{}:{:02}", s / 60, s % 60)
-    }
 }
 
 /// Vert dans la cible, jaune à côté.

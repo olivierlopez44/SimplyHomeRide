@@ -1,5 +1,5 @@
 //! Séances : modèle interne, lecture JSON et import Zwift (.zwo).
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::path::Path;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -36,10 +36,45 @@ impl Step {
             _ => "libre".into(),
         }
     }
+    /// La cible en % de FTP, pour un bloc écrit en watts.
+    pub fn percent(&self, ftp: f32) -> String {
+        match (self.watts(0.0, ftp), self.watts(1.0, ftp)) {
+            (Some(a), Some(b)) if a == b => format!("{:.0} % FTP", a / ftp * 100.0),
+            (Some(a), Some(b)) => format!("{:.0} → {:.0} %", a / ftp * 100.0, b / ftp * 100.0),
+            _ => "libre".into(),
+        }
+    }
+}
+
+/// Durée affichée, à la seconde supérieure : `5:00`, `1:05:00`.
+pub fn clock(s: f32) -> String {
+    let s = s.max(0.0).ceil() as u32;
+    if s >= 3600 {
+        format!("{}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
+    } else {
+        format!("{}:{:02}", s / 60, s % 60)
+    }
+}
+
+/// Regroupe les motifs répétés : (nombre de fois, blocs du motif).
+pub fn fold(steps: &[Step]) -> Vec<(usize, &[Step])> {
+    /// Au-delà, mieux vaut montrer les répétitions à l'intérieur du motif.
+    const LONGEST: usize = 6;
+    let (mut out, mut i) = (vec![], 0);
+    while i < steps.len() {
+        let rest = &steps[i..];
+        let (n, len) = (1..=LONGEST.min(rest.len()))
+            .map(|l| (rest.chunks(l).take_while(|c| *c == &rest[..l]).count(), l))
+            .max_by_key(|&(n, l)| ((n - 1) * l, std::cmp::Reverse(l)))
+            .unwrap();
+        out.push((n, &rest[..len]));
+        i += n * len;
+    }
+    out
 }
 
 /// Test de FTP : meilleure moyenne sur `secs` secondes, multipliée par `factor`.
-#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct FtpTest {
     #[serde(rename = "secondes")]
     pub secs: usize,
@@ -108,54 +143,67 @@ pub fn normalized_power(w: &[f32]) -> f32 {
 
 // ---------- JSON ----------
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 struct JWorkout {
     nom: String,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     description: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
     categorie: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     test: Option<FtpTest>,
     blocs: Vec<JBloc>,
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[serde(untagged)]
 enum Duree {
     Sec(f32),
     Txt(String),
 }
 
-#[derive(Deserialize, Default, Clone, Copy, PartialEq)]
+#[derive(Serialize, Deserialize, Default, Clone, Copy, PartialEq)]
 #[serde(rename_all = "lowercase")]
 enum Unite {
     #[default]
     Ftp,
     Watts,
 }
+impl Unite {
+    fn usual(&self) -> bool {
+        *self == Unite::Ftp
+    }
+}
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
 enum JBloc {
     Bloc {
         duree: Duree,
         puissance: f32,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "Unite::usual")]
         unite: Unite,
+        #[serde(skip_serializing_if = "Option::is_none")]
         cadence: Option<u32>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         texte: Option<String>,
     },
     Rampe {
         duree: Duree,
         de: f32,
         a: f32,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "Unite::usual")]
         unite: Unite,
+        #[serde(skip_serializing_if = "Option::is_none")]
         cadence: Option<u32>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         texte: Option<String>,
     },
     Libre {
         duree: Duree,
+        #[serde(skip_serializing_if = "Option::is_none")]
         cadence: Option<u32>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         texte: Option<String>,
     },
     Repeter {
@@ -243,6 +291,32 @@ pub fn parse_json(src: &str) -> Result<Workout, String> {
 /// Plusieurs séances dans un tableau JSON.
 pub fn parse_list(src: &str) -> Result<Vec<Workout>, String> {
     serde_json::from_str::<Vec<JWorkout>>(src).map_err(|e| e.to_string())?.into_iter().map(build).collect()
+}
+
+/// Le fichier JSON d'une séance : des groupes de blocs, chacun avec son nombre de répétitions.
+pub fn write(name: &str, description: &str, category: &Option<String>, test: Option<FtpTest>, groups: &[(u32, Vec<Step>)]) -> String {
+    let bloc = |s: &Step| {
+        let (duree, cadence, texte) = (Duree::Txt(clock(s.dur)), s.cadence, s.text.clone());
+        let Kind::Power { from, to, abs } = s.kind else { return JBloc::Libre { duree, cadence, texte } };
+        let unite = if abs { Unite::Watts } else { Unite::Ftp };
+        let v = |p: f32| if abs { p } else { (p * 10000.0).round() / 100.0 };
+        if from == to {
+            JBloc::Bloc { duree, puissance: v(from), unite, cadence, texte }
+        } else {
+            JBloc::Rampe { duree, de: v(from), a: v(to), unite, cadence, texte }
+        }
+    };
+    let mut blocs = vec![];
+    for (fois, steps) in groups {
+        let inner = steps.iter().map(bloc);
+        if *fois == 1 {
+            blocs.extend(inner);
+        } else {
+            blocs.push(JBloc::Repeter { fois: *fois, blocs: inner.collect() });
+        }
+    }
+    let j = JWorkout { nom: name.into(), description: description.into(), categorie: category.clone(), test, blocs };
+    serde_json::to_string_pretty(&j).expect("séance en JSON")
 }
 
 fn build(j: JWorkout) -> Result<Workout, String> {

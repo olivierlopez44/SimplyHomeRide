@@ -3,6 +3,7 @@ mod app;
 mod ble;
 mod charts;
 mod diag;
+mod editor;
 mod journal;
 mod library;
 #[cfg(windows)]
