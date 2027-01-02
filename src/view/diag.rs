@@ -7,7 +7,7 @@ use crate::proto::BikeData;
 impl App {
     pub fn diagnostic<'a>(&'a self, d: &'a Diag) -> Element<'a, Msg> {
         let line = |name: String, kind: &'a str, info: String, v: BikeData, c: Color| {
-            let v = values(&v);
+            let v = v.text();
             column![text(name).font(MEDIUM).size(17).color(c), text(kind).size(15).color(c)]
                 .push((!v.is_empty()).then(|| text(v).font(BOLD).size(22).color(theme().cadence)))
                 .push((!info.is_empty()).then(|| text(info).size(14).color(theme().dim)))
@@ -48,7 +48,7 @@ impl App {
                 any = true;
                 let (s, v) = (&e.seen, e.values());
                 let age = s.at.elapsed().as_secs();
-                let waiting = e.reading() && values(&v).is_empty();
+                let waiting = e.reading() && v.text().is_empty();
                 let (info, col) = match &e.error {
                     Some(why) => (why.clone(), theme().ink),
                     None if waiting => ("Lecture en cours, en attente d’une mesure…".into(), theme().ink),
@@ -79,10 +79,15 @@ impl App {
             column![
                 row![
                     text("Diagnostic des capteurs").font(BOLD).size(28).width(Length::Fill),
+                    small("Créer un fichier à envoyer", Msg::Report),
                     small("Retour", Msg::Diag),
                 ]
+                .spacing(8)
                 .align_y(Alignment::Center),
                 text("Appareils de sport à portée. Donne un coup de pédale et mets la ceinture pour les réveiller. « Voir les valeurs » s’y connecte le temps de la lecture.").size(16).color(theme().dim),
+                text(self.report.as_deref().unwrap_or("Un souci ? Attends quelques secondes que la liste se remplisse, puis crée le fichier. Il contient ce que montre cet écran, ta FTP, les derniers événements et le nom des appareils Bluetooth proches. Rien n’est envoyé : c’est toi qui le transmets."))
+                    .size(15)
+                    .color(if self.report.is_some() { theme().ink } else { theme().dim }),
                 row![
                     block(
                         Radio::Ble,
@@ -103,17 +108,4 @@ impl App {
         .padding(26)
         .into()
     }
-}
-
-fn values(v: &BikeData) -> String {
-    [
-        v.power.map(|x| format!("{x:.0} W")),
-        v.hr.map(|x| format!("{x:.0} bpm")),
-        v.cadence.map(|x| format!("{x:.0} tr/min")),
-        v.speed.map(|x| format!("{x:.1} km/h").replace('.', ",")),
-    ]
-    .into_iter()
-    .flatten()
-    .collect::<Vec<_>>()
-    .join(" · ")
 }

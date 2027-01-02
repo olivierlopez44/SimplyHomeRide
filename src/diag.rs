@@ -8,7 +8,7 @@ use btleplug::api::{Central, CentralEvent, CentralState, Peripheral as _, ScanFi
 use btleplug::platform::{Adapter, Peripheral};
 use futures::{future::join_all, FutureExt, StreamExt};
 use nusb::transfer::{Bulk, In, Out};
-use std::collections::{HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::net::SocketAddr;
 use std::sync::mpsc::{Receiver, Sender};
 use std::time::{Duration, Instant};
@@ -76,6 +76,8 @@ enum Event {
     /// Écoute en cours, ou raison pour laquelle elle est impossible.
     State(Radio, Result<(), String>),
     Seen(Seen),
+    /// Appareil Bluetooth non reconnu : identifiant, puis nom et services.
+    Other(String, String),
     Values(Radio, String, BikeData),
     Failed(Radio, String, String),
 }
@@ -84,6 +86,8 @@ pub struct Diag {
     /// Une entrée par `Radio` ; `None` tant que l'écoute n'a pas commencé.
     pub states: [Option<Result<(), String>>; 3],
     pub seen: Vec<Entry>,
+    /// Appareils Bluetooth ignorés, pour le fichier de diagnostic : un home trainer peut s'y cacher.
+    pub others: BTreeMap<String, String>,
     events: Receiver<Event>,
     tx: Sender<Event>,
     rt: Option<tokio::runtime::Runtime>,
@@ -115,7 +119,7 @@ impl Diag {
             rt.spawn(forever(Radio::Net, tx.clone(), network));
         }
         rt.spawn(forever(Radio::Ant, tx.clone(), ant));
-        Diag { states: [None, None, None], seen: vec![], events, tx, rt: Some(rt) }
+        Diag { states: [None, None, None], seen: vec![], others: BTreeMap::new(), events, tx, rt: Some(rt) }
     }
 
     pub fn poll(&mut self) {
@@ -126,6 +130,9 @@ impl Diag {
                     Some(old) => old.seen = s,
                     None => self.seen.push(Entry { seen: s, error: None, values: Values::default(), task: None }),
                 },
+                Event::Other(id, what) => {
+                    self.others.insert(id, what);
+                }
                 Event::Values(r, id, b) => {
                     if let Some(e) = self.find(r, &id) {
                         e.seen.at = Instant::now();
@@ -205,6 +212,22 @@ where
             let _ = ev.send(Event::State(radio, Err(e.to_string())));
             sleep(Duration::from_secs(2)).await;
         }
+    }
+}
+
+/// Écoute simulée, pour les images du manuel.
+#[cfg(test)]
+impl Diag {
+    pub fn fake<const N: usize>(list: [(Radio, &str, &str, &str, BikeData); N]) -> Self {
+        let (tx, events) = std::sync::mpsc::channel();
+        let mut d = Diag { states: [Some(Ok(())), Some(Ok(())), Some(Ok(()))], seen: vec![], others: BTreeMap::new(), events, tx, rt: None };
+        for (radio, name, kind, info, v) in list {
+            let seen = Seen { radio, id: name.into(), name: name.into(), kind: kind.into(), info: info.into(), at: Instant::now(), source: Source::Ant };
+            d.tx.send(Event::Seen(seen)).unwrap();
+            d.tx.send(Event::Values(radio, name.into(), v)).unwrap();
+        }
+        d.poll();
+        d
     }
 }
 
@@ -475,8 +498,14 @@ async fn bluetooth(ev: Sender<Event>) -> Res<()> {
             let Ok(p) = adapter.peripheral(&id).await else { continue };
             let Ok(Some(pr)) = p.properties().await else { continue };
             let name = pr.local_name.unwrap_or_default();
-            let Some(kind) = ble_kind(&name, &pr.services) else { continue };
             let id = id.to_string();
+            let Some(kind) = ble_kind(&name, &pr.services) else {
+                if !name.is_empty() {
+                    let services: Vec<_> = pr.services.iter().map(proto::short).collect();
+                    let _ = ev.send(Event::Other(id, format!("{name} | {}", services.join(" "))));
+                }
+                continue;
+            };
             let _ = ev.send(Event::Seen(Seen {
                 radio: Radio::Ble,
                 name: if name.is_empty() { id.clone() } else { name },

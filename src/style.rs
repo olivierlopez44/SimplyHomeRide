@@ -167,6 +167,7 @@ pub fn small<'a>(t: impl text::IntoFragment<'a>, m: Msg) -> button::Button<'a, M
 const ICONS: Font = Font::with_name("Segoe MDL2 Assets");
 pub const GEAR: char = '\u{E713}';
 pub const PULSE: char = '\u{E9D9}';
+pub const HELP: char = '\u{E897}';
 
 /// Action secondaire précédée d'une icône.
 pub fn with_icon<'a>(icon: char, t: &'a str, m: Msg) -> button::Button<'a, Msg> {

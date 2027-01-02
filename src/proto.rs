@@ -47,6 +47,27 @@ pub struct BikeData {
     pub hr: Option<f32>,
 }
 
+impl BikeData {
+    pub fn text(&self) -> String {
+        [
+            self.power.map(|x| format!("{x:.0} W")),
+            self.hr.map(|x| format!("{x:.0} bpm")),
+            self.cadence.map(|x| format!("{x:.0} tr/min")),
+            self.speed.map(|x| format!("{x:.1} km/h").replace('.', ",")),
+        ]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(" · ")
+    }
+}
+
+/// `1826` pour un service standard, l'identifiant entier sinon.
+pub fn short(id: &Uuid) -> String {
+    let n = (id.as_u128() >> 96) as u32;
+    if n <= 0xFFFF && u16id(n as u16) == *id { format!("{n:04x}") } else { id.to_string() }
+}
+
 /// Trame « Indoor Bike Data » (0x2AD2). Une trame tronquée garde ce qui a pu être lu.
 pub fn bike_data(b: &[u8]) -> BikeData {
     let mut d = BikeData::default();
@@ -113,6 +134,9 @@ mod tests {
     #[test]
     fn uuid_court() {
         assert_eq!(SVC_FTMS.to_string(), "00001826-0000-1000-8000-00805f9b34fb");
+        assert_eq!(short(&SVC_FTMS), "1826");
+        let own = Uuid::from_u128(0x6E40FEC1_B5A3_F393_E0A9_E50E24DCCA9E);
+        assert_eq!(short(&own), own.to_string());
     }
     #[test]
     fn erg_250w() {

@@ -11,6 +11,9 @@ use std::sync::OnceLock;
 #[serde(default)]
 pub struct Settings {
     pub ftp: f32,
+    /// La FTP a été saisie. Absent des réglages d'avant la 0.5.2, où elle l'était déjà.
+    #[serde(default = "yes")]
+    pub ftp_set: bool,
     /// Facultatif, en kg : sert seulement à afficher les W/kg.
     pub weight: Option<f32>,
     /// Facultative, en bpm : repères et couleurs du cardio.
@@ -33,9 +36,13 @@ pub struct Settings {
     pub seances: Option<PathBuf>,
 }
 
+fn yes() -> bool {
+    true
+}
+
 impl Default for Settings {
     fn default() -> Self {
-        Settings { ftp: 250.0, weight: None, hr_max: None, look: Look::default(), beep: true, guard: Guard::default(), updates: true, version: Some(VERSION.into()), trainer: None, heart: None, meter: None, secours: None, seances: None }
+        Settings { ftp: 250.0, ftp_set: false, weight: None, hr_max: None, look: Look::default(), beep: true, guard: Guard::default(), updates: true, version: Some(VERSION.into()), trainer: None, heart: None, meter: None, secours: None, seances: None }
     }
 }
 
@@ -74,7 +81,9 @@ pub fn dir(sub: &str) -> PathBuf {
     // Choisi une fois : le dossier ne doit pas changer pendant une séance.
     static HOME: OnceLock<PathBuf> = OnceLock::new();
     let docs = || dirs::document_dir().or_else(dirs::home_dir).unwrap_or_else(|| ".".into());
-    let mut d = HOME.get_or_init(|| home(&docs())).clone();
+    // Un autre dossier, pour essayer l'appli sans toucher à ses propres réglages.
+    let chosen = || std::env::var_os("SIMPLYHOMERIDE_DOSSIER").map(PathBuf::from);
+    let mut d = HOME.get_or_init(|| chosen().unwrap_or_else(|| home(&docs()))).clone();
     if !sub.is_empty() {
         d = d.join(sub);
     }
@@ -150,6 +159,42 @@ pub fn open(p: &Path) {
     let _ = std::process::Command::new(prog).arg(p).spawn();
 }
 
+include!(concat!(env!("OUT_DIR"), "/manuel.rs"));
+
+/// Écrit sur le disque le manuel embarqué, pour le navigateur. Renvoie la page à ouvrir.
+pub fn manual() -> std::io::Result<PathBuf> {
+    write_manual(&dirs::cache_dir().unwrap_or_else(std::env::temp_dir).join("SimplyHomeRide").join("manuel"))
+}
+
+fn write_manual(d: &Path) -> std::io::Result<PathBuf> {
+    std::fs::create_dir_all(d.join("films"))?;
+    for (name, bytes) in MANUAL {
+        std::fs::write(d.join(name), bytes)?;
+    }
+    Ok(d.join("index.html"))
+}
+
+/// Ouvre l'Explorateur avec ce fichier sélectionné.
+pub fn reveal(p: &Path) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let _ = std::process::Command::new("explorer").raw_arg(format!("/select,\"{}\"", p.display())).spawn();
+    }
+    #[cfg(not(windows))]
+    p.parent().into_iter().for_each(open);
+}
+
+/// Sans cela, une console apparaît un instant.
+pub fn no_window(_c: &mut std::process::Command) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const NO_WINDOW: u32 = 0x0800_0000;
+        _c.creation_flags(NO_WINDOW);
+    }
+}
+
 /// Empêche l'écran de s'éteindre pendant la séance.
 #[cfg(windows)]
 pub fn keep_awake(on: bool) {
@@ -202,6 +247,8 @@ mod tests {
         // réglages d'une version précédente, sans poids, bips ni protection
         let s: Settings = serde_json::from_str(r#"{"ftp":210.0}"#).unwrap();
         assert_eq!((s.ftp, s.weight, s.beep, s.guard), (210.0, None, true, Guard::default()));
+        // FTP déjà saisie dans une ancienne version, à demander à la première installation
+        assert!(s.ftp_set && !Settings::default().ftp_set);
         // « Quoi de neuf » s'ouvre après une mise à jour, pas à la première installation
         assert_eq!((s.version, Settings::default().version.as_deref()), (None, Some(VERSION)));
     }
@@ -217,6 +264,23 @@ mod tests {
         assert_eq!(new_hr_max(Some(182.0), None, true), Some(182.0));
         // parasite de la ceinture
         assert_eq!(new_hr_max(Some(240.0), Some(185.0), false), None);
+    }
+
+    /// Chaque film cité par la page est embarqué avec toutes ses images, et inversement.
+    #[test]
+    fn manuel_complet() {
+        let d = std::env::temp_dir().join(format!("simplyhomeride-manuel-{}", std::process::id()));
+        let page = fs::read_to_string(write_manual(&d).unwrap()).unwrap();
+        let mut expected = vec!["index.html".to_string()];
+        for film in page.split("data-film=\"").skip(1).map(|s| s.split('"').next().unwrap()) {
+            let steps = fs::read_to_string(d.join(format!("films/{film}.js"))).unwrap_or_else(|_| panic!("film {film} absent"));
+            expected.push(format!("films/{film}.js"));
+            expected.extend((1..=steps.matches("\"texte\"").count()).map(|n| format!("films/{film}-{n}.png")));
+        }
+        let mut embedded: Vec<String> = MANUAL.iter().map(|m| m.0.to_string()).collect();
+        (expected.sort(), embedded.sort());
+        assert_eq!(expected, embedded);
+        fs::remove_dir_all(d).unwrap();
     }
 
     #[test]

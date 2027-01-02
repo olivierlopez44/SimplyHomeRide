@@ -1,6 +1,7 @@
 //! Liaison Bluetooth : recherche, connexion et reconnexion permanente de chaque capteur.
 //! Chaque capteur a sa propre tâche : le cardio qui décroche ne gêne pas le home trainer.
 use crate::diag::Tnp;
+use crate::journal;
 use crate::proto::{self, BikeData, Target};
 use crate::wifi;
 use btleplug::api::{Central, Characteristic, Manager as _, Peripheral as _, ScanFilter, ValueNotification, WriteType};
@@ -127,6 +128,12 @@ pub fn guess(name: &str, services: &[uuid::Uuid]) -> Option<Role> {
     }
 }
 
+/// Une montre change d'adresse : son nom suffit. Pas pour un home trainer, car deux modèles identiques
+/// dans la même pièce portent parfois le même nom, et on piloterait celui du voisin.
+fn same(role: Role, wanted: &Device, id: &str, name: &str) -> bool {
+    wanted.id == id || role != Role::Trainer && wanted.name == name
+}
+
 /// Le Wi-Fi a sa propre tâche : une panne de Bluetooth n'y touche pas.
 async fn connect(
     ev: Sender<Event>,
@@ -243,7 +250,7 @@ async fn search(
                         let _ = ev.send(Event::Found(role, Device { id: id.clone(), name: name.clone() }));
                     }
                     let r = role as usize;
-                    let hit = wanted[r].as_ref().is_some_and(|w| w.id == id || w.name == name);
+                    let hit = wanted[r].as_ref().is_some_and(|w| same(role, w, &id, &name));
                     if hit && tasks[r].is_none() {
                         let _ = ev.send(Event::Link(role, Link::Connecting));
                         tasks[r] = Some(tokio::spawn(link(p, role, ev.clone(), target.clone())));
@@ -278,7 +285,7 @@ async fn link(p: Peripheral, role: Role, ev: Sender<Event>, target: watch::Recei
     }
     let _ = ev.send(Event::Link(role, Link::Searching));
     if let Err(e) = r {
-        eprintln!("{role:?} : {e}");
+        journal::error(format!("{role:?} Bluetooth : {e}"));
     }
     sleep(Duration::from_secs(1)).await;
 }
@@ -297,6 +304,12 @@ fn find(p: &Peripheral, id: uuid::Uuid) -> Option<Characteristic> {
     p.characteristics().into_iter().find(|c| c.uuid == id)
 }
 
+/// Précise ce que l'appareil propose, pour comprendre pourquoi il ne convient pas.
+fn lacks(p: &Peripheral, what: &str) -> String {
+    let s: Vec<_> = p.services().iter().map(|s| proto::short(&s.uuid)).collect();
+    format!("{what} (services : {})", s.join(" "))
+}
+
 /// Capteur qui ne fait qu'émettre : cardio ou puissance.
 async fn listen(
     p: &Peripheral,
@@ -307,7 +320,7 @@ async fn listen(
     decode: fn(&[u8]) -> Option<Event>,
 ) -> Res<()> {
     open(p).await?;
-    let c = find(p, id).ok_or("mesure absente de cet appareil")?;
+    let c = find(p, id).ok_or_else(|| lacks(p, "mesure absente de cet appareil"))?;
     let mut data = p.notifications().await?;
     p.subscribe(&c).await?;
     let _ = ev.send(Event::Link(role, Link::Connected));
@@ -329,8 +342,8 @@ pub fn power_range(b: &[u8]) -> Option<(i16, i16)> {
 
 async fn trainer(p: &Peripheral, ev: &Sender<Event>, target: watch::Receiver<Target>) -> Res<()> {
     open(p).await?;
-    let bike = find(p, proto::C_BIKE_DATA).ok_or("pas de données vélo FTMS")?;
-    let ctl = find(p, proto::C_CONTROL).ok_or("home trainer non pilotable en FTMS")?;
+    let bike = find(p, proto::C_BIKE_DATA).ok_or_else(|| lacks(p, "pas de données vélo FTMS"))?;
+    let ctl = find(p, proto::C_CONTROL).ok_or_else(|| lacks(p, "home trainer non pilotable en FTMS"))?;
     let data = p.notifications().await?;
     p.subscribe(&ctl).await?;
     p.subscribe(&bike).await?;
@@ -399,7 +412,8 @@ pub async fn drive(mut pipe: Pipe, range: (i16, i16), ev: &Sender<Event>, target
                                 last_write = Instant::now();
                             }
                             (_, 5) => { owned = false; let _ = ev.send(Event::Control(false)); }
-                            _ => {}
+                            (_, 1) => {}
+                            _ => journal::error(format!("Home trainer : commande {op:#04x} refusée, code {res}")),
                         }
                     }
                 } else if id == proto::C_STATUS && value.first() == Some(&0xFF) {
@@ -459,5 +473,18 @@ async fn simulate(ev: Sender<Event>, mut cmd: mpsc::UnboundedReceiver<Cmd>, targ
                 if (t * 4.0) as u32 % 4 == 0 { let _ = ev.send(Event::Heart(h.round())); }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pas_le_home_trainer_du_voisin() {
+        let mine = Device { id: "AA:01".into(), name: "AVANTI".into() };
+        assert!(same(Role::Trainer, &mine, "AA:01", "AVANTI"));
+        assert!(!same(Role::Trainer, &mine, "AA:02", "AVANTI"));
+        assert!(same(Role::Heart, &mine, "AA:02", "AVANTI"));
     }
 }

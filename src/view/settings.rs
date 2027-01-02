@@ -54,8 +54,8 @@ impl App {
                             [
                                 line(
                                     "FTP",
-                                    "De 50 à 600 W. Règle l’intensité des séances et la charge (TSS).",
-                                    number("250", &self.ftp_text, Msg::Ftp, "W").push(self.per_kg(self.set.ftp).map(|v| text(v).size(16))),
+                                    "De 50 à 600 W. Règle toutes les séances. Inconnue ? Mets 2 fois ton poids en kg, puis fais un test FTP.",
+                                    number("à remplir", &self.ftp_text, Msg::Ftp, "W").push(self.per_kg(self.set.ftp).filter(|_| self.set.ftp_set).map(|v| text(v).size(16))),
                                 ),
                                 line(
                                     "Poids",

@@ -54,12 +54,7 @@ fn curl(url: &str, secs: u32, to: Option<&Path>) -> Result<Vec<u8>, String> {
     if let Some(p) = to {
         c.arg("--output").arg(p);
     }
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        const NO_WINDOW: u32 = 0x0800_0000;
-        c.creation_flags(NO_WINDOW);
-    }
+    crate::store::no_window(&mut c);
     let out = c.arg(url).output().map_err(|e| e.to_string())?;
     if out.status.success() { Ok(out.stdout) } else { Err(String::from_utf8_lossy(&out.stderr).trim().into()) }
 }

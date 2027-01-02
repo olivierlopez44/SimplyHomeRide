@@ -100,9 +100,16 @@ impl App {
                     );
                 }
                 let mut start = button(text("Démarrer").font(BOLD).size(20)).padding([13, 34]).style(primary);
-                if self.ready() {
+                if self.can_start() {
                     start = start.on_press(Msg::Start);
                 }
+                let missing = if !self.ready() {
+                    "Connecte le home trainer pour démarrer, ou essaie la démo."
+                } else if !self.can_start() {
+                    "Indique d’abord ta FTP dans « Réglages »."
+                } else {
+                    ""
+                };
                 let about = column![
                     text(&w.name).font(BOLD).size(30),
                     text(&w.description).size(17).color(theme().dim),
@@ -123,9 +130,7 @@ impl App {
                     container(about).height(Length::Fill).clip(true),
                     row![
                         start,
-                        text(if self.ready() { "" } else { "Connecte le home trainer pour démarrer, ou essaie la démo." })
-                            .size(15)
-                            .color(theme().dim),
+                        text(missing).size(15).color(theme().dim),
                     ]
                     .spacing(16)
                     .align_y(Alignment::Center),
@@ -146,7 +151,7 @@ impl App {
             self.sensor(Role::Meter, "Capteur de puissance"),
         ]
         .spacing(16);
-        if self.ready() && (self.demo || self.set.meter.is_some()) {
+        if self.can_start() && (self.demo || self.set.meter.is_some()) {
             right = right.push(small("Comparer les capteurs", Msg::Compare));
         }
         if let Some(e) = &self.ble_error {
@@ -166,13 +171,25 @@ impl App {
             .padding([8, 18])
             .style(panel)
         });
+        let ask_ftp = (!self.set.ftp_set && !self.demo).then(|| {
+            container(
+                row![
+                    text("Indique ta FTP : toutes les puissances en dépendent.").font(MEDIUM).size(17).color(theme().power).width(Length::Fill),
+                    small("Régler ma FTP", Msg::Settings)
+                ]
+                .align_y(Alignment::Center),
+            )
+            .padding([8, 18])
+            .style(panel)
+        });
         let ftp = [format!("FTP {:.0} W", self.set.ftp)].into_iter().chain(self.per_kg(self.set.ftp)).collect::<Vec<_>>().join(" · ");
         let top = row![
             text("SimplyHomeRide").font(BOLD).size(17).color(theme().dim).width(Length::Fill),
-            text(ftp).size(16),
+            text(if self.set.ftp_set || self.demo { ftp } else { "FTP à régler".into() }).size(16),
             Space::new().width(10),
             with_icon(GEAR, "Réglages", Msg::Settings),
             with_icon(PULSE, "Diagnostic", Msg::Diag),
+            with_icon(HELP, "Aide", Msg::Help),
             small(if self.demo { "Quitter la démo" } else { "Mode démo" }, Msg::Demo).style(ghost),
         ]
         .spacing(4)
@@ -181,6 +198,7 @@ impl App {
         container(
             column![top]
                 .push(update)
+                .push(ask_ftp)
                 .push(self.notice.as_ref().map(|e| text(e.clone()).size(16).color(theme().heart)))
                 .push(
                     row![

@@ -1,6 +1,7 @@
 //! État de l'application et réaction à chaque message.
 use crate::ble::{self, Cmd, Device, Event, Link, Role};
 use crate::diag::{Diag, Radio};
+use crate::journal;
 use crate::library::{self, Entry, Filter, Sort, Span};
 use crate::proto::{BikeData, Target};
 use crate::session::{Guard, Live, Session, State};
@@ -11,6 +12,10 @@ use crate::workout::{self, Workout};
 use iced::{event, keyboard, time, window, Size, Subscription, Task};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
+
+#[cfg(test)]
+#[path = "manuel.rs"]
+mod manuel;
 
 pub const FULL: Size = Size::new(1180.0, 760.0);
 const MINI: Size = Size::new(560.0, 132.0);
@@ -48,6 +53,10 @@ pub enum Msg {
     /// Ouvrir ou fermer les réglages.
     Settings,
     Diag,
+    /// Écrire le fichier de diagnostic à transmettre.
+    Report,
+    /// Ouvrir dans le navigateur le manuel embarqué.
+    Help,
     /// Lire les valeurs d'un appareil du diagnostic, ou arrêter.
     Read(Radio, String),
     Start,
@@ -123,6 +132,8 @@ pub struct App {
     pub newer: Option<Update>,
     pub downloading: bool,
     pub diag: Option<Diag>,
+    /// Ce qu'a donné l'écriture du fichier de diagnostic.
+    pub report: Option<String>,
     /// Clé ANT+ ; fermée quand le diagnostic s'en sert.
     ant: Option<Diag>,
     /// Dernière mesure reçue par la liaison principale de chaque capteur.
@@ -153,6 +164,11 @@ fn links(set: &Settings) -> [Link; 3] {
     set.devices().map(|d| if d.is_some() { Link::Searching } else { Link::None })
 }
 
+/// Vide tant que la FTP n'a pas été saisie, pour ne pas faire passer 250 W pour la sienne.
+fn ftp_text(set: &Settings) -> String {
+    if set.ftp_set { format!("{:.0}", set.ftp) } else { String::new() }
+}
+
 fn with_window(f: impl Fn(window::Id) -> Task<Msg> + Send + 'static) -> Task<Msg> {
     window::latest().and_then(f)
 }
@@ -167,7 +183,7 @@ impl App {
             set.save();
         }
         let mut app = App {
-            ftp_text: format!("{:.0}", set.ftp),
+            ftp_text: ftp_text(&set),
             weight_text: set.weight.map_or(String::new(), |w| w.to_string().replace('.', ",")),
             hr_max_text: set.hr_max.map_or(String::new(), |h| format!("{h:.0}")),
             list: library::read(&set.folder()),
@@ -181,6 +197,7 @@ impl App {
             newer: None,
             downloading: false,
             diag: None,
+            report: None,
             ant: None,
             heard: [None; 3],
             spare: false,
@@ -280,12 +297,17 @@ impl App {
 
     /// Retient l'autre liaison du home trainer choisi, dès qu'elle est connue.
     fn find_spare(&mut self) {
-        let Some(t) = &self.set.trainer else { return };
-        if self.set.secours.is_none() {
-            self.set.secours = self.found.iter().find(|f| f.0 == Role::Trainer && t.twin(&f.1)).map(|f| f.1.clone());
-            if self.set.secours.is_some() {
-                self.set.save();
-            }
+        let Some(t) = self.set.trainer.as_ref().filter(|_| !self.spare) else { return };
+        let twins: Vec<_> = self.found.iter().filter(|f| f.0 == Role::Trainer && t.twin(&f.1)).map(|f| &f.1).collect();
+        let secours = match twins[..] {
+            [one] if self.set.secours.is_none() => Some(one.clone()),
+            [] | [_] => return,
+            // Plusieurs modèles identiques dans la pièce : l'un d'eux est au voisin, on s'en passe.
+            _ => None,
+        };
+        if secours != self.set.secours {
+            self.set.secours = secours;
+            self.set.save();
         }
     }
 
@@ -299,6 +321,7 @@ impl App {
         let patience = if self.trainer().is_some_and(Device::wifi) { 12 } else { 30 };
         if self.set.trainer.is_some() && self.set.secours.is_some() && self.lost.elapsed() > Duration::from_secs(patience) {
             self.spare = !self.spare;
+            journal::note(format!("Home trainer : essai de {:?}", self.trainer().map(|d| &d.name)));
             self.lost = Instant::now();
             self.control = false;
             self.links[0] = Link::Searching;
@@ -311,13 +334,30 @@ impl App {
             match e {
                 Event::Found(r, d) => {
                     if !self.found.iter().any(|f| f.1.id == d.id) {
+                        journal::note(format!("Vu : {r:?} {} ({})", d.name, if d.wifi() { "Wi-Fi" } else { "Bluetooth" }));
                         self.found.push((r, d));
                         self.find_spare();
                     }
                 }
-                Event::Link(r, l) => self.links[r as usize] = l,
-                Event::Control(c) => self.control = c,
-                Event::Error(e) => self.ble_error = e,
+                Event::Link(r, l) => {
+                    let old = std::mem::replace(&mut self.links[r as usize], l);
+                    let now = &self.links[r as usize];
+                    // Seules les connexions et les coupures comptent, pas chaque tentative.
+                    if (old == Link::Connected) != (*now == Link::Connected) {
+                        journal::note(format!("{r:?} : {old:?} -> {now:?}"));
+                    }
+                }
+                Event::Control(c) => {
+                    if std::mem::replace(&mut self.control, c) != c {
+                        journal::note(format!("Pilotage du home trainer : {}", if c { "accordé" } else { "perdu" }));
+                    }
+                }
+                Event::Error(e) => {
+                    if e != self.ble_error {
+                        journal::note(e.as_deref().unwrap_or("Bluetooth disponible"));
+                    }
+                    self.ble_error = e;
+                }
                 Event::Heart(h) => {
                     self.heard[Role::Heart as usize] = Some(Instant::now());
                     self.sensors.strap.set(h)
@@ -365,7 +405,8 @@ impl App {
     }
 
     fn begin(&mut self, w: Workout, comparing: bool) {
-        if self.ready() && self.ride.is_none() {
+        if self.can_start() && self.ride.is_none() {
+            journal::note(format!("Séance « {} », FTP {:.0} W{}", w.name, self.set.ftp, if self.demo { ", démo" } else { "" }));
             let mut r = Session::new(w, self.set.ftp);
             r.guard = self.set.guard;
             self.ride = Some(r);
@@ -408,13 +449,19 @@ impl App {
                 let mut target = Target::Idle;
                 let mut save = false;
                 if let Some(r) = &mut self.ride {
-                    let before = r.state;
+                    let (before, relieving) = (r.state, r.relieving);
                     let ending = r.ending();
                     let mut left = dt;
                     while left > 0.0 {
                         let d = left.min(0.25);
                         r.tick(d, live);
                         left -= d;
+                    }
+                    if before != r.state {
+                        journal::note(format!("Séance à {:.0} s : {before:?} -> {:?}, {live:?}", r.pos, r.state));
+                    }
+                    if relieving != r.relieving {
+                        journal::note(format!("Séance à {:.0} s : résistance {}", r.pos, if r.relieving { "allégée" } else { "rendue" }));
                     }
                     if self.set.beep && r.ending() != ending && r.ending().is_some_and(|s| s <= 3) {
                         store::beep();
@@ -517,6 +564,7 @@ impl App {
                 self.ftp_text = s.chars().filter(char::is_ascii_digit).take(3).collect();
                 if let Some(v) = self.ftp_text.parse::<f32>().ok().filter(|v| (50.0..=600.0).contains(v)) {
                     self.set.ftp = v;
+                    self.set.ftp_set = true;
                     self.set.save();
                 }
             }
@@ -569,7 +617,10 @@ impl App {
                 if self.ride.is_none() {
                     match r.and_then(|p| update::install(&p)) {
                         Ok(()) => return self.update(Msg::Close),
-                        Err(e) => self.notice = Some(format!("Mise à jour impossible : {e}")),
+                        Err(e) => {
+                            journal::error(format!("Mise à jour : {e}"));
+                            self.notice = Some(format!("Mise à jour impossible : {e}"));
+                        }
                     }
                 }
             }
@@ -613,10 +664,24 @@ impl App {
             Msg::Settings => {
                 self.settings = !self.settings;
                 // une saisie invalide n'a pas été retenue
-                self.ftp_text = format!("{:.0}", self.set.ftp);
+                self.ftp_text = ftp_text(&self.set);
+            }
+            Msg::Help => match store::manual() {
+                Ok(p) => store::open(&p),
+                Err(e) => self.notice = Some(format!("Manuel impossible à ouvrir : {e}")),
+            },
+            Msg::Report => {
+                self.report = Some(match self.write_report() {
+                    Ok(p) => {
+                        store::reveal(&p);
+                        format!("Fichier créé : {}. Joins-le à un message.", p.display())
+                    }
+                    Err(e) => format!("Fichier impossible à créer : {e}"),
+                });
             }
             Msg::Diag => {
                 self.ant = None;
+                self.report = None;
                 self.diag = if self.diag.is_some() { None } else { Some(Diag::start()) };
             }
             Msg::Read(r, id) => {
@@ -636,7 +701,8 @@ impl App {
             }
             Msg::Pause => {
                 if let Some(r) = &mut self.ride {
-                    r.toggle_pause()
+                    r.toggle_pause();
+                    journal::note(format!("Séance à {:.0} s : bouton pause -> {:?}", r.pos, r.state));
                 }
             }
             Msg::Skip(b) => {
@@ -660,6 +726,7 @@ impl App {
             Msg::Stop => {
                 if let Some(r) = &mut self.ride {
                     r.state = State::Done;
+                    journal::note(format!("Séance à {:.0} s : bouton Terminer", r.pos));
                     self.save();
                     return self.restore();
                 }
@@ -742,5 +809,10 @@ impl App {
 
     pub fn ready(&self) -> bool {
         self.links[0] == Link::Connected
+    }
+
+    /// La démo se passe de FTP ; une vraie séance serait bien trop dure avec celle d'un autre.
+    pub fn can_start(&self) -> bool {
+        self.ready() && (self.demo || self.set.ftp_set)
     }
 }

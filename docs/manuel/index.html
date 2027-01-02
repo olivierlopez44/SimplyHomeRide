@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Manuel de SimplyHomeRide</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#F3F5F7, #11161B);
+  --side: light-dark(#E9EDF0, #0C1014);
+  --surface: light-dark(#ffffff, #181F26);
+  --line: light-dark(#D5DBE1, #2A323A);
+  --text: light-dark(#1B232A, #E8ECEF);
+  --muted: light-dark(#55616C, #9BA6B0);
+  --accent: light-dark(#855B00, #F2C14E);
+  --on-accent: light-dark(#ffffff, #11161B);
+  --warn: light-dark(#C4283A, #F0626B);
+}
+* { box-sizing: border-box; min-width: 0; }
+html { scroll-behavior: smooth; scroll-padding-top: 24px; }
+body { margin: 0; display: grid; grid-template-columns: 268px minmax(0, 1fr); background: var(--bg); color: var(--text); font: 16px/1.6 "Segoe UI", system-ui, sans-serif; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Sommaire */
+nav { position: sticky; top: 0; height: 100vh; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; padding: 20px 14px 28px; background: var(--side); border-right: 1px solid var(--line); font-size: 14px; }
+nav summary { display: flex; align-items: center; gap: 10px; padding: 0 8px 8px; font-size: 15px; font-weight: 600; list-style: none; }
+nav summary::-webkit-details-marker { display: none; }
+nav h2 { margin: 18px 8px 4px; font-size: 13px; font-weight: 500; color: var(--muted); }
+nav a { display: block; padding: 5px 8px; border-radius: 6px; color: var(--text); text-decoration: none; }
+nav a:hover { background: var(--surface); }
+nav a[aria-current] { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+
+/* Contenu */
+main { padding: 48px max(24px, 4vw) 96px; }
+main > * { max-width: 960px; margin-inline: auto; }
+h1 { margin: 0 auto; font-size: clamp(32px, 5vw, 46px); line-height: 1.1; letter-spacing: -.02em; }
+.lead { margin: 14px auto 28px; max-width: 960px; font-size: 18px; color: var(--muted); }
+main > h2 { margin-top: 96px; padding-top: 28px; border-top: 1px solid var(--line); font-size: 32px; line-height: 1.15; letter-spacing: -.015em; }
+section { padding-top: 36px; }
+section h3 { margin: 0 0 6px; font-size: 22px; line-height: 1.25; letter-spacing: -.01em; }
+section p, section li { max-width: 74ch; }
+section > p { margin: 0 0 16px; }
+section > h3 + .stage { margin-top: 16px; }
+ul { margin: 16px 0 0; padding-left: 20px; }
+li { margin: 6px 0; }
+li::marker { color: var(--accent); }
+code, kbd { font: .88em "Cascadia Mono", Consolas, monospace; overflow-wrap: anywhere; }
+pre { overflow-x: auto; margin: 16px 0 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); line-height: 1.45; }
+pre code { padding: 0; background: none; overflow-wrap: normal; font-size: 13.5px; }
+code { padding: 1px 5px; border-radius: 4px; background: color-mix(in srgb, var(--muted) 14%, transparent); }
+kbd { padding: 1px 6px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; background: var(--surface); white-space: nowrap; }
+.note { margin-top: 16px; padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--warn) 8%, transparent); }
+table { width: 100%; margin-top: 16px; border-collapse: collapse; }
+td, th { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+th { font-size: 14px; font-weight: 500; color: var(--muted); }
+
+/* Films */
+figure { margin: 20px 0; }
+.stage { position: relative; overflow: hidden; aspect-ratio: 1180 / 760; border: 1px solid var(--line); border-radius: 10px; background: #11161B; box-shadow: 0 10px 30px rgb(0 0 0 / .18); }
+.cam { position: absolute; inset: 0; transform-origin: 0 0; }
+.cam > img, .cam > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.cursor { position: absolute; width: 0; height: 0; }
+.cursor svg { position: absolute; left: -2px; top: -1px; width: 20px; filter: drop-shadow(0 1px 2px rgb(0 0 0 / .6)); }
+.cursor i { position: absolute; left: -18px; top: -18px; width: 36px; height: 36px; border-radius: 50%; border: 3px solid #F2C14E; opacity: 0; }
+.cursor b { position: absolute; left: 16px; top: 14px; padding: 4px 9px; border-radius: 6px; background: #F2C14E; color: #11161B; font: 500 11px "Segoe UI", system-ui, sans-serif; white-space: nowrap; }
+.click i { animation: click .45s ease-out; }
+@keyframes click { from { transform: scale(.2); opacity: 1; } to { transform: scale(1.1); opacity: 0; } }
+.bar { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+.bar button { cursor: pointer; border: 0; padding: 0; background: none; color: inherit; }
+.play { flex: none; width: 36px; height: 36px; border-radius: 50% !important; background: var(--accent) !important; }
+.play svg { display: block; width: 16px; margin: auto; fill: var(--on-accent); }
+.steps { flex: 1; display: flex; gap: 4px; }
+.steps button { flex: 1; height: 32px; display: grid; align-items: center; }
+.steps span { display: block; height: 4px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, var(--muted) 35%, transparent); }
+.steps button:hover span, .steps [aria-current] span { background: color-mix(in srgb, var(--muted) 60%, transparent); }
+.steps i { display: block; width: 0; height: 100%; background: var(--accent); }
+figcaption { min-height: 3.2em; margin-top: 4px; font-size: 16px; font-weight: 500; }
+
+/* Fenêtre annotée */
+.pin { position: absolute; width: 28px; height: 28px; margin: -14px; display: grid; place-items: center; border-radius: 50%; background: #F2C14E; color: #11161B; font-size: 14px; font-weight: 700; box-shadow: 0 0 0 4px rgb(242 193 78 / .25); }
+.zones { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 4px 28px; padding: 0; list-style: none; counter-reset: z; }
+.zones li { position: relative; padding-left: 36px; counter-increment: z; }
+.zones li::before { content: counter(z); position: absolute; left: 0; top: 3px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 700; }
+
+@media (max-width: 860px) {
+  body { display: block; }
+  nav { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 12px 16px; }
+  nav summary { padding: 6px 0; cursor: pointer; }
+  nav summary::after { content: "Sommaire"; margin-left: auto; font-weight: 500; color: var(--accent); }
+  main { padding: 28px 16px 64px; }
+  main > h2 { margin-top: 64px; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .click i { animation: none; } }
+@media print { nav, .bar, .cursor { display: none; } body { display: block; } }
+</style>
+</head>
+<body>
+<nav aria-label="Sommaire">
+<details open>
+<summary>
+<svg width="24" height="24" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+<rect width="256" height="256" rx="58" fill="#141B22"/>
+<polygon points="24,223 24,112.7 56,81.6 56,223" fill="#3F8FC9" stroke="#3F8FC9" stroke-width="6" stroke-linejoin="round"/>
+<polygon points="68,223 68,76.7 100,45.5 100,223" fill="#46A872" stroke="#46A872" stroke-width="6" stroke-linejoin="round"/>
+<polygon points="112,223 112,40.6 128,25 144,40.6 144,223" fill="#F2C14E" stroke="#F2C14E" stroke-width="6" stroke-linejoin="round"/>
+<polygon points="156,223 156,45.5 188,76.7 188,223" fill="#DE7A3C" stroke="#DE7A3C" stroke-width="6" stroke-linejoin="round"/>
+<polygon points="200,223 200,81.6 232,112.7 232,223" fill="#D9503F" stroke="#D9503F" stroke-width="6" stroke-linejoin="round"/>
+<circle cx="128" cy="168" r="61" fill="#141B22"/>
+<circle cx="128" cy="168" r="44" fill="none" stroke="#F4F1EA" stroke-width="16"/>
+<circle cx="128" cy="168" r="14" fill="#F4F1EA"/>
+</svg>
+SimplyHomeRide
+</summary>
+<h2>Démarrer</h2>
+<a href="#fenetre">L'accueil</a>
+<a href="#materiel">Ce qu'il te faut</a>
+<a href="#premiere">La première fois</a>
+<a href="#ftp">Trouver ta FTP</a>
+<h2>À chaque séance</h2>
+<a href="#choisir">Choisir une séance</a>
+<a href="#seance">Pendant la séance</a>
+<a href="#erg">Comprendre le mode ERG</a>
+<a href="#fin">Arrêter et voir le bilan</a>
+<a href="#strava">Strava et Garmin Connect</a>
+<h2>En club</h2>
+<a href="#partager">Partager des séances</a>
+<a href="#plusieurs">Rouler à plusieurs</a>
+<h2>En cas de souci</h2>
+<a href="#souci">Ça ne marche pas</a>
+<a href="#aide">Demander de l'aide</a>
+<h2>Pour aller plus loin</h2>
+<a href="#mesures">Comprendre les mesures</a>
+<a href="#capteur">Capteur de puissance</a>
+<a href="#secours">Liaisons de secours</a>
+<a href="#format">Écrire une séance</a>
+<a href="#maj">Mises à jour</a>
+<a href="#donnees">Tes données</a>
+<h2>Aide-mémoire</h2>
+<a href="#raccourcis">Raccourcis clavier</a>
+<a href="#mots">Les mots à connaître</a>
+</details>
+</nav>
+
+<main>
+<h1>Manuel de SimplyHomeRide</h1>
+<p class="lead">Tu choisis une séance, et ton home trainer règle la résistance tout seul pendant que tu pédales. Chaque film montre un geste&nbsp;: tu peux le mettre en pause ou cliquer sur une étape.</p>
+
+<h2>Démarrer</h2>
+
+<section id="fenetre">
+<h3>L'accueil</h3>
+<div class="stage"><div class="cam"><img src="films/seance-1.png" alt="Accueil : séances à gauche, aperçu au centre, capteurs à droite.">
+<span class="pin" style="left:12.5%;top:10.7%">1</span><span class="pin" style="left:54%;top:46%">2</span><span class="pin" style="left:92%;top:12.9%">3</span><span class="pin" style="left:46%;top:93%">4</span><span class="pin" style="left:53.5%;top:4.3%">5</span></div></div>
+<ol class="zones">
+<li><b>Séances</b>&nbsp;: les tiennes, puis la bibliothèque.</li>
+<li><b>Aperçu</b>&nbsp;: ce que tu vas faire, avec les puissances calculées pour toi.</li>
+<li><b>Capteurs</b>&nbsp;: home trainer, ceinture cardio, capteur de puissance.</li>
+<li><b>Démarrer</b>&nbsp;: inactif tant qu'il manque quelque chose, et la raison est écrite à côté.</li>
+<li><b>Réglages, diagnostic, ce manuel</b>, et un mode démo pour visiter sans vélo.</li>
+</ol>
+</section>
+
+<section id="materiel">
+<h3>Ce qu'il te faut</h3>
+<ul>
+<li><b>Un PC sous Windows 10 ou 11</b>, avec du Bluetooth. S'il n'en a pas, une petite clé USB Bluetooth 4.0 ou plus récente convient.</li>
+<li><b>Un home trainer connecté compatible FTMS</b>, le protocole standard. Cherche «&nbsp;FTMS&nbsp;» dans sa notice. Sur un modèle un peu ancien, une mise à jour avec l'appli du fabricant peut l'ajouter.</li>
+<li><b>Une ceinture cardio Bluetooth</b>, facultative.</li>
+</ul>
+<p class="note"><b>Ferme les autres applis reliées au home trainer</b>&nbsp;: Zwift, MyWhoosh, appli du fabricant… sur le PC et sur le téléphone. En Bluetooth, un home trainer déjà relié ailleurs est souvent invisible. C'est la première cause de problème.</p>
+</section>
+
+<section id="premiere">
+<h3>La première fois</h3>
+<p>Deux choses à faire, une seule fois&nbsp;: ta FTP, puis tes capteurs.</p>
+<figure data-film="premiere"><img src="films/premiere-1.png" loading="lazy" alt="Saisie de la FTP, puis choix du home trainer et de la ceinture."><figcaption>Règle ta FTP, puis choisis tes capteurs.</figcaption></figure>
+<ul>
+<li>Ne passe pas par les réglages Bluetooth de Windows&nbsp;: SimplyHomeRide trouve les capteurs lui-même.</li>
+<li>Certains home trainers sont proposés deux fois, «&nbsp;(Bluetooth)&nbsp;» et «&nbsp;(Wi-Fi)&nbsp;»&nbsp;: prends l'un ou l'autre.</li>
+<li>Tu t'es trompé&nbsp;? «&nbsp;Changer&nbsp;», sous le nom du capteur, revient sur le choix.</li>
+</ul>
+</section>
+
+<section id="ftp">
+<h3>Trouver ta FTP</h3>
+<p>La FTP est la puissance la plus haute que tu peux tenir environ une heure, à fond. Le test le plus connu dure 20 minutes, mais ce n'est pas la FTP elle-même&nbsp;: on tient plus fort sur 20 minutes que sur une heure, donc on retient 95&nbsp;% de la moyenne.</p>
+<figure data-film="test_ftp"><img src="films/test_ftp-1.png" loading="lazy" alt="Test en rampe, puis FTP estimée dans le bilan."><figcaption>Le test en rampe, du début à la fin.</figcaption></figure>
+<table><thead><tr><th>Test</th><th>Comment</th><th>Calcul</th></tr></thead><tbody>
+<tr><td><b>Rampe</b>, 45&nbsp;min au plus</td><td>La puissance monte jusqu'à ce que tu lâches</td><td>75&nbsp;% de la meilleure minute</td></tr>
+<tr><td><b>20&nbsp;min</b>, 1&nbsp;h 06</td><td>Tu doses avec tes vitesses, après 5&nbsp;min très fortes</td><td>95&nbsp;% de la moyenne</td></tr>
+<tr><td><b>2 × 8&nbsp;min</b>, 55&nbsp;min</td><td>Tu doses avec tes vitesses</td><td>90&nbsp;% du meilleur des deux</td></tr>
+<tr><td><b>1&nbsp;h</b>, 1&nbsp;h 30</td><td>Tu doses avec tes vitesses</td><td>La moyenne</td></tr>
+</tbody></table>
+<ul>
+<li><b>Tu lâches très tôt dans la rampe&nbsp;?</b> Avant 90&nbsp;% de ta FTP réglée, le retour au calme ne part pas tout seul&nbsp;: clique sur «&nbsp;Bloc suivant&nbsp;».</li>
+<li><b>Tu arrives au bout sans lâcher&nbsp;?</b> Ta FTP réglée était trop basse&nbsp;: applique le résultat et refais le test un autre jour.</li>
+<li>Dans les trois autres tests, une pause pendant l'effort mesuré annule le résultat.</li>
+<li>Pour suivre tes progrès, refais toujours le même test.</li>
+</ul>
+<p class="note"><b>Ces tests demandent un effort maximal.</b> En cas de doute sur ta santé, ou après un long arrêt, demande d'abord l'avis d'un médecin.</p>
+</section>
+
+<h2>À chaque séance</h2>
+
+<section id="choisir">
+<h3>Choisir une séance</h3>
+<figure data-film="choisir"><img src="films/choisir-1.png" loading="lazy" alt="Filtres et tri de la liste des séances."><figcaption>Filtre, trie, puis clique.</figcaption></figure>
+<table><thead><tr><th>Catégorie</th><th>Pour quoi faire</th></tr></thead><tbody>
+<tr><td>Endurance</td><td>Rouler facile, récupérer, construire le fond</td></tr>
+<tr><td>Seuil</td><td>Tenir une allure soutenue plus longtemps</td></tr>
+<tr><td>PMA</td><td>Efforts courts et durs, très haut cardio</td></tr>
+<tr><td>Puissance</td><td>Sprints, attaques, relances</td></tr>
+<tr><td>Cadence</td><td>Tourner les jambes plus vite, ou en force</td></tr>
+<tr><td>Montagne</td><td>Simuler des cols, à cadence plus basse</td></tr>
+<tr><td>Triathlon</td><td>Allures de course, du sprint au longue distance</td></tr>
+</tbody></table>
+<ul><li>Pour reprendre en douceur, trie par charge et commence par le haut de la liste.</li></ul>
+</section>
+
+<section id="seance">
+<h3>Pendant la séance</h3>
+<figure data-film="seance"><img src="films/seance-1.png" loading="lazy" alt="Départ d'une séance et changement de bloc."><figcaption>Choisis, démarre, pédale.</figcaption></figure>
+<ul>
+<li><b>En bas</b>, les courbes des 5 dernières minutes, avec les moyennes au-dessus.</li>
+<li><b>Un capteur se coupe&nbsp;?</b> Il se reconnecte tout seul. Si c'est le home trainer, la séance se met en pause et attend.</li>
+<li><b>Mode mini</b> (touche <kbd>M</kbd>)&nbsp;: une petite fenêtre toujours visible, pour regarder une vidéo en même temps. Elle se déplace à la souris.</li>
+<li><b>Plein écran</b> (<kbd>F11</kbd>)&nbsp;: les chiffres grossissent, lisibles de loin.</li>
+</ul>
+</section>
+
+<section id="erg">
+<h3>Comprendre le mode ERG</h3>
+<p>Le home trainer vise une puissance, quelle que soit ta vitesse. C'est déroutant au début.</p>
+<figure data-film="erg"><img src="films/erg-1.png" loading="lazy" alt="La cadence s'effondre, la résistance s'allège, puis l'intensité est baissée."><figcaption>Ce qui se passe quand tu cales, et comment alléger.</figcaption></figure>
+<ul>
+<li><b>Changer de vitesse ne rend pas l'effort plus facile.</b> Choisis un développement confortable et n'y touche plus.</li>
+<li><b>Si tu ralentis, la résistance augmente</b> pour tenir les watts. Vise 85 à 95&nbsp;tr/min, ou la cadence demandée.</li>
+<li><b>Bloc de force</b>, à 60&nbsp;tr/min par exemple&nbsp;: après un allègement, la résistance remonte dès que tu approches de la cadence demandée.</li>
+<li>Cette protection anti-blocage se règle ou se coupe dans «&nbsp;Réglages&nbsp;».</li>
+</ul>
+</section>
+
+<section id="fin">
+<h3>Arrêter et voir le bilan</h3>
+<figure data-film="fin"><img src="films/fin-1.png" loading="lazy" alt="Pause automatique, bouton Terminer et bilan."><figcaption>Pause, fin et bilan.</figcaption></figure>
+<ul>
+<li>La séance est enregistrée toutes les minutes&nbsp;: une coupure de courant ne fait pas tout perdre.</li>
+<li>Fermer la fenêtre enregistre ce qui est fait, mais la séance ne pourra pas être reprise où elle en était.</li>
+</ul>
+</section>
+
+<section id="strava">
+<h3>Strava et Garmin Connect</h3>
+<p>Rien n'est envoyé tout seul&nbsp;: c'est à toi d'importer le fichier <code>.tcx</code>, depuis un ordinateur. Son nom est la date et l'heure de la séance.</p>
+<ul>
+<li><b>Strava</b>&nbsp;: ouvre <a href="https://www.strava.com/upload/select">strava.com/upload/select</a> et choisis le fichier.</li>
+<li><b>Garmin Connect</b>&nbsp;: sur <a href="https://connect.garmin.com">connect.garmin.com</a>, icône de nuage en haut à droite, puis «&nbsp;Importer des données&nbsp;».</li>
+<li>Si ta montre ou ton compteur a enregistré la même séance, n'en garde qu'une.</li>
+</ul>
+</section>
+
+<h2>En club</h2>
+
+<section id="partager">
+<h3>Partager des séances</h3>
+<p>SimplyHomeRide lit les fichiers <code>.zwo</code> (le format de Zwift) et <code>.json</code>. Un entraîneur écrit la séance une fois, et chacun la fait à son niveau.</p>
+<figure data-film="importer"><img src="films/importer-1.png" loading="lazy" alt="Import d'une séance reçue du club."><figcaption>Importer une séance reçue.</figcaption></figure>
+<ul>
+<li><b>Un dossier commun au club</b>&nbsp;: s'il est partagé (OneDrive, Google Drive, Dropbox…) et synchronisé sur ton PC, choisis-le dans «&nbsp;Réglages&nbsp;», «&nbsp;Changer de dossier&nbsp;». Les nouvelles séances apparaissent au démarrage, ou avec «&nbsp;Relire&nbsp;». Les sous-dossiers ne sont pas lus.</li>
+<li>Attention&nbsp;: «&nbsp;Importer&nbsp;» copie alors dans ce dossier, donc chez tout le monde.</li>
+<li><b>Créer une séance</b>&nbsp;: avec un éditeur qui exporte en <code>.zwo</code>, ou <a href="#format">à la main</a>.</li>
+<li>D'un fichier <code>.zwo</code>, seul le premier message de chaque bloc est affiché. Les formats <code>.erg</code>, <code>.mrc</code> et <code>.fit</code> ne sont pas lus.</li>
+</ul>
+</section>
+
+<section id="plusieurs">
+<h3>Rouler à plusieurs</h3>
+<ul>
+<li><b>Dans la même pièce</b>, chacun avec son PC&nbsp;: deux home trainers du même modèle peuvent porter le même nom. La première fois, allumez-les un par un, pour que chacun choisisse le sien avant que le suivant soit allumé. En Bluetooth, il est ensuite reconnu à son adresse. Avant de démarrer, vérifie quand même que les watts bougent quand <b>toi</b> tu pédales.</li>
+<li><b>Sur le même PC</b>, à tour de rôle&nbsp;: il n'y a qu'un profil (FTP, poids, FC max, capteurs). Le plus sûr est d'avoir chacun sa session Windows. Sinon, change la FTP avant de démarrer.</li>
+</ul>
+</section>
+
+<h2>En cas de souci</h2>
+
+<section id="souci">
+<h3>Ça ne marche pas</h3>
+<table><thead><tr><th>Problème</th><th>Quoi faire</th></tr></thead><tbody>
+<tr><td><b>Le home trainer n'apparaît pas</b></td><td>Donne un coup de pédale. Ferme les autres applis, et coupe au besoin le Bluetooth du téléphone. Débranche le home trainer 10&nbsp;s, puis rebranche-le. Rapproche le PC.</td></tr>
+<tr><td><b>«&nbsp;Aucun adaptateur Bluetooth&nbsp;»</b></td><td>Active le Bluetooth dans Windows. Si l'option n'existe pas, il faut une clé USB Bluetooth.</td></tr>
+<tr><td><b>Dans «&nbsp;Diagnostic&nbsp;», il apparaît sans «&nbsp;(FTMS)&nbsp;»</b></td><td>Mets-le à jour avec l'appli du fabricant. S'il ne gère pas le FTMS, il ne pourra pas être piloté.</td></tr>
+<tr><td><b>«&nbsp;attend le contrôle&nbsp;»</b></td><td>Une autre appli pilote le home trainer&nbsp;: ferme-la.</td></tr>
+<tr><td><b>La ceinture n'apparaît pas</b></td><td>Humidifie les électrodes et porte-la. Une montre ou un compteur peut déjà l'occuper.</td></tr>
+<tr><td><b>La résistance ne change pas</b></td><td>L'ERG est peut-être coupé&nbsp;: «&nbsp;Remettre l'ERG&nbsp;». Dans un bloc «&nbsp;libre&nbsp;», c'est normal, il n'y a pas de cible.</td></tr>
+<tr><td><b>La résistance reste faible</b></td><td>La protection anti-blocage agit&nbsp;: remonte la cadence au-dessus de 65, ou jusqu'à celle que demande le bloc.</td></tr>
+<tr><td><b>Tout est trop dur, ou trop facile</b></td><td>Vérifie ta FTP dans «&nbsp;Réglages&nbsp;», et que l'intensité est à 100&nbsp;%.</td></tr>
+<tr><td><b>La cadence affiche «&nbsp;–&nbsp;»</b></td><td>Certains home trainers ne l'envoient plus après un arrêt. La séance continue normalement.</td></tr>
+<tr><td><b>Coupures répétées</b></td><td>Rapproche le PC, ou mets la clé Bluetooth sur une rallonge USB, près du vélo.</td></tr>
+<tr><td><b>Aucun fichier enregistré</b></td><td>Il faut au moins 10&nbsp;s de pédalage, et ne pas être en mode démo.</td></tr>
+<tr><td><b>«&nbsp;Séance illisible&nbsp;»</b></td><td>Le fichier est abîmé ou dans un autre format&nbsp;: redemande-le.</td></tr>
+</tbody></table>
+</section>
+
+<section id="aide">
+<h3>Demander de l'aide</h3>
+<p>Allume le home trainer et mets la ceinture avant de commencer.</p>
+<figure data-film="diagnostic"><img src="films/diagnostic-1.png" loading="lazy" alt="Écran de diagnostic et création du fichier à envoyer."><figcaption>Crée le fichier, puis envoie-le.</figcaption></figure>
+<ul>
+<li>Ajoute la marque et le modèle du home trainer, ce que tu faisais, ce qui s'est passé et vers quelle heure.</li>
+<li><b>Le souci a eu lieu hier&nbsp;?</b> Le fichier contient aussi les derniers événements&nbsp;: connexions, coupures, pauses, erreurs.</li>
+<li><b>Ce qu'il contient</b>&nbsp;: ce que montre cet écran, ta FTP, tes dernières séances avec les mesures au moment des pauses, et le nom des appareils Bluetooth proches. C'est un simple texte, que tu peux lire avant. Rien ne part sans toi.</li>
+<li>Une colonne Wi-Fi ou ANT+ vide n'est pas un problème si tu n'utilises que le Bluetooth.</li>
+</ul>
+</section>
+
+<h2>Pour aller plus loin</h2>
+
+<section id="mesures">
+<h3>Comprendre les mesures</h3>
+<ul>
+<li><b>Charge (TSS)</b>&nbsp;: ce que la séance «&nbsp;coûte&nbsp;». 100, c'est une heure à ta FTP. Elle n'est juste que si ta FTP est à jour.</li>
+<li><b>Calories</b>&nbsp;: estimées à partir du travail sur les pédales, 1&nbsp;kJ pour environ 1&nbsp;kcal.</li>
+<li><b>W/kg</b>&nbsp;: affichés si tu as indiqué ton poids.</li>
+<li><b>Couleur du cardio</b>&nbsp;: gris sous 60&nbsp;% de ta FC max, bleu dès 60&nbsp;%, vert dès 70&nbsp;%, jaune dès 80&nbsp;%, rouge dès 90&nbsp;%. Sans FC max, il reste rouge.</li>
+<li><b>Trouver ta FC max</b>&nbsp;: la valeur la plus haute vue sur un effort à fond. À défaut, 208 − 0,7 × ton âge, à 10&nbsp;bpm près ou plus. Le bilan propose de la mettre à jour.</li>
+</ul>
+</section>
+
+<section id="capteur">
+<h3>Capteur de puissance</h3>
+<p>Pédales, manivelle ou moyeu Bluetooth&nbsp;: facultatif, pour comparer avec le home trainer.</p>
+<ul>
+<li>Sa puissance s'affiche en violet, avec l'écart en&nbsp;%. Le home trainer reste la seule référence pour l'ERG, la charge et le fichier enregistré.</li>
+<li><b>«&nbsp;Comparer les capteurs&nbsp;»</b>, sous la liste des capteurs, lance une séance de 28&nbsp;min. Le bilan donne la correction à saisir dans l'appli du fabricant («&nbsp;Power scale factor&nbsp;» chez Favero).</li>
+<li>La comparaison ne dit pas lequel des deux a raison. La correction vaut aussi dehors&nbsp;: si tes watts y sont déjà cohérents avec ta FTP, ne la saisis pas.</li>
+<li>Un capteur d'un seul côté double la puissance d'une jambe&nbsp;: si l'équilibre entre tes jambes change, l'écart change aussi.</li>
+</ul>
+</section>
+
+<section id="secours">
+<h3>Liaisons de secours</h3>
+<p>L'accueil indique «&nbsp;En secours&nbsp;: …&nbsp;» sous chaque capteur.</p>
+<ul>
+<li><b>Ceinture et capteur de puissance</b>&nbsp;: avec une clé USB ANT+, l'ANT+ prend le relais après 3&nbsp;s de silence en Bluetooth.</li>
+<li><b>Home trainer</b>&nbsp;: s'il existe en Wi-Fi et en Bluetooth, l'autre liaison est essayée après 12&nbsp;s sans Wi-Fi, ou 30&nbsp;s sans Bluetooth. L'ANT+ seul donne les mesures, mais ne règle pas la résistance.</li>
+</ul>
+</section>
+
+<section id="format">
+<h3>Écrire une séance</h3>
+<pre><code>{
+  "nom": "Seuil 2 × 15",
+  "description": "Facultatif",
+  "categorie": "Seuil",
+  "blocs": [
+    { "type": "rampe", "duree": "10:00", "de": 45, "a": 75 },
+    { "type": "repeter", "fois": 2, "blocs": [
+      { "type": "bloc", "duree": "15:00", "puissance": 98, "cadence": 90, "texte": "Reste souple" },
+      { "type": "bloc", "duree": "5:00", "puissance": 55 }
+    ] },
+    { "type": "bloc", "duree": 60, "puissance": 280, "unite": "watts" },
+    { "type": "libre", "duree": "5:00" }
+  ]
+}</code></pre>
+<ul>
+<li>Enregistre ce texte dans un fichier <code>.json</code>, puis importe-le.</li>
+<li><code>duree</code>&nbsp;: en secondes, <code>"mm:ss"</code> ou <code>"h:mm:ss"</code>.</li>
+<li><code>puissance</code>, <code>de</code>, <code>a</code>&nbsp;: en&nbsp;% de FTP, ou en watts avec <code>"unite": "watts"</code>. Pour une séance à partager, reste en&nbsp;%.</li>
+<li><code>libre</code>&nbsp;: pas de cible, comme sur du plat.</li>
+</ul>
+</section>
+
+<section id="maj">
+<h3>Mises à jour</h3>
+<ul>
+<li>Au démarrage, SimplyHomeRide cherche une nouvelle version sur GitHub. Un bandeau la propose, et rien ne s'installe sans ton clic.</li>
+<li>Avec la version portable, «&nbsp;Télécharger&nbsp;» ouvre la page&nbsp;: remplace l'ancien fichier par le nouveau.</li>
+<li>Tes réglages, séances et activités sont conservés. La recherche se coupe dans «&nbsp;Réglages&nbsp;».</li>
+</ul>
+</section>
+
+<section id="donnees">
+<h3>Tes données</h3>
+<p>Tout est sur ton PC, dans <code>Documents\SimplyHomeRide</code>. Il n'y a pas de compte, et Internet ne sert qu'aux mises à jour. Ce manuel marche sans connexion.</p>
+<ul>
+<li><b>Changer de PC</b>&nbsp;: copie ce dossier au même endroit sur le nouveau.</li>
+<li><b>Désinstaller</b>&nbsp;: par les paramètres de Windows, «&nbsp;Applications&nbsp;». Supprime ensuite ce dossier si tu ne veux plus tes données.</li>
+</ul>
+</section>
+
+<h2>Aide-mémoire</h2>
+
+<section id="raccourcis">
+<h3>Raccourcis clavier</h3>
+<table><thead><tr><th>Touche</th><th>Pendant la séance</th></tr></thead><tbody>
+<tr><td><kbd>Espace</kbd></td><td>Pause, reprise</td></tr>
+<tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Intensité, 2&nbsp;% à la fois</td></tr>
+<tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Bloc précédent, suivant</td></tr>
+<tr><td><kbd>M</kbd></td><td>Mode mini</td></tr>
+<tr><td><kbd>F11</kbd> <kbd>Échap</kbd></td><td>Plein écran, retour</td></tr>
+</tbody></table>
+</section>
+
+<section id="mots">
+<h3>Les mots à connaître</h3>
+<table><tbody>
+<tr><td><b>FTP</b></td><td>La puissance la plus haute, en watts, que tu peux tenir environ une heure, à fond. La base de toutes les séances.</td></tr>
+<tr><td><b>ERG</b></td><td>Mode où le home trainer règle sa résistance pour te faire produire la puissance prévue.</td></tr>
+<tr><td><b>Bloc</b></td><td>Une étape de la séance&nbsp;: une durée et une puissance.</td></tr>
+<tr><td><b>Sweet spot</b></td><td>Juste sous le seuil, vers 90&nbsp;% de la FTP.</td></tr>
+<tr><td><b>PMA</b></td><td>Puissance maximale aérobie&nbsp;: ce que tu tiens quelques minutes, au-dessus de la FTP.</td></tr>
+<tr><td><b>Intensité</b></td><td>Dureté moyenne d'une séance, en&nbsp;% de ta FTP. Pendant la séance, ce réglage monte ou baisse toutes les cibles.</td></tr>
+<tr><td><b>Puissance normalisée</b></td><td>Moyenne qui donne plus de poids aux efforts violents.</td></tr>
+<tr><td><b>FTMS</b></td><td>Langage Bluetooth standard pour piloter un home trainer.</td></tr>
+<tr><td><b>ANT+</b></td><td>Autre liaison sans fil des capteurs de sport. Il faut une clé USB spéciale.</td></tr>
+</tbody></table>
+</section>
+</main>
+
+<script>
+const FILMS = {};
+{
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const PLAY = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2l10 6-10 6z"/></svg>';
+const PAUSE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2h4v12H3zM9 2h4v12H9z"/></svg>';
+// Chaque image ne contient que ce qui change : on les empile ici, puis on réduit.
+// Une seule toile pour toute la page : elle pèse 14 Mo.
+const full = Object.assign(document.createElement('canvas'), { width: 2360, height: 1520 });
+let owner = '', drawn = 0;
+
+class Film {
+  constructor(fig) {
+    this.fig = fig;
+    this.name = fig.dataset.film;
+    const img = fig.querySelector('img');
+    const stage = document.createElement('div');
+    stage.className = 'stage';
+    stage.innerHTML = '<div class="cam"><canvas width="0" height="0" aria-hidden="true"></canvas><div class="cursor" aria-hidden="true"><i></i><svg viewBox="0 0 20 24"><path d="M2 1v18l5-4.500 3 7 3.500-1.500-3-7H17z" fill="#fff" stroke="#111" stroke-width="1.500"/></svg><b hidden></b></div></div>';
+    this.stage = stage;
+    this.cam = stage.firstChild;
+    this.cam.prepend(img);
+    this.canvas = this.cam.querySelector('canvas');
+    this.cursor = this.cam.querySelector('.cursor');
+    this.chip = this.cursor.querySelector('b');
+    this.cursor.hidden = true;
+    this.bar = document.createElement('div');
+    this.bar.className = 'bar';
+    this.bar.innerHTML = '<button class="play" type="button"></button><div class="steps"></div>';
+    this.button = this.bar.firstChild;
+    this.caption = fig.querySelector('figcaption');
+    fig.prepend(stage, this.bar);
+    this.t = 0;
+    this.step = -1;
+    this.wanted = !calm.matches; // ce que veut le lecteur ; joue si visible
+    this.button.onclick = stage.onclick = () => { this.wanted = !this.wanted; this.update(); };
+    this.update();
+  }
+
+  load() {
+    return this.loading ??= new Promise((ok, ko) => {
+      const s = Object.assign(document.createElement('script'), { src: `films/${this.name}.js`, onload: ok, onerror: ko });
+      document.head.append(s);
+    }).then(() => {
+      this.steps = FILMS[this.name];
+      let at = 0;
+      const groups = [];
+      this.steps.forEach((s, i) => {
+        s.at = at;
+        s.ms ??= Math.max(2600, 1300 + s.texte.length * 48);
+        if (i === this.steps.length - 1) s.ms += 1500;
+        at += s.ms;
+        const g = groups.at(-1);
+        if (g?.texte === s.texte) g.end = at; else groups.push({ texte: s.texte, at: s.at, end: at });
+      });
+      this.length = at;
+      this.groups = groups;
+      const list = this.bar.lastChild;
+      groups.forEach((g, i) => {
+        const b = Object.assign(document.createElement('button'), { type: 'button', title: g.texte, innerHTML: '<span><i></i></span>' });
+        b.setAttribute('aria-label', `Étape ${i + 1} sur ${groups.length} : ${g.texte}`);
+        b.onclick = () => { this.t = g.at; this.wanted = false; this.update(); this.show(); };
+        g.fill = b.querySelector('i');
+        g.button = b;
+        list.append(b);
+      });
+      return Promise.all(this.steps.map((s, i) => {
+        s.img = new Image();
+        s.img.src = `films/${this.name}-${i + 1}.png`;
+        return s.img.decode();
+      }));
+    }).then(() => { this.ready = true; });
+  }
+
+  // À l'approche : charger. Loin : rendre la mémoire de la toile.
+  near(yes) {
+    this.close = yes;
+    if (!yes) { this.canvas.width = this.canvas.height = 0; this.step = -1; return; }
+    this.load().then(() => { if (this.close) { this.show(); this.update(); } }, () => { this.bar.hidden = true; });
+  }
+
+  update() {
+    const run = this.wanted && this.visible && this.ready;
+    this.button.innerHTML = this.wanted ? PAUSE : PLAY;
+    this.button.setAttribute('aria-label', this.wanted ? 'Mettre en pause' : 'Lire');
+    if (run && !this.frame) {
+      let last = performance.now();
+      const tick = now => {
+        // L'heure de la première image peut précéder « last ».
+        this.t += Math.min(Math.max(now - last, 0), 100);
+        last = now;
+        if (this.t >= this.length) this.t = 0;
+        this.show();
+        this.frame = requestAnimationFrame(tick);
+      };
+      this.frame = requestAnimationFrame(tick);
+    } else if (!run && this.frame) {
+      cancelAnimationFrame(this.frame);
+      this.frame = 0;
+    }
+  }
+
+  show() {
+    const n = this.steps.findLastIndex(s => this.t >= s.at);
+    const s = this.steps[n];
+    if (n !== this.step) {
+      const back = n < this.step || this.step < 0;
+      this.step = n;
+      this.paint(n);
+      const move = calm.matches || back ? 'none' : '';
+      this.cam.style.transition = move || 'transform .8s cubic-bezier(.4, 0, .2, 1)';
+      this.cursor.style.transition = move || 'left .7s cubic-bezier(.4, 0, .2, 1), top .7s cubic-bezier(.4, 0, .2, 1), scale .8s cubic-bezier(.4, 0, .2, 1)';
+      this.look(s);
+      this.cursor.hidden = false;
+      [this.cursor.style.left, this.cursor.style.top] = s.curseur.map(v => v + '%');
+      this.cursor.classList.remove('click');
+      this.chip.hidden = !s.glisse;
+      this.chip.textContent = s.glisse ?? '';
+      this.caption.textContent = s.texte;
+      for (const g of this.groups) g.texte === s.texte ? g.button.setAttribute('aria-current', 'step') : g.button.removeAttribute('aria-current');
+    }
+    if (s.clic && this.t > s.at + s.ms - 450) this.cursor.classList.add('click');
+    for (const g of this.groups) g.fill.style.width = Math.min(100, Math.max(0, (this.t - g.at) / (g.end - g.at) * 100)) + '%';
+  }
+
+  // Zoom autour du centre voulu, sans sortir de l'image. Plus fort sur un petit écran.
+  look(s) {
+    const z = s.zoom * (this.stage.clientWidth < 560 && s.zoom > 1 ? 1.5 : 1);
+    const [x, y] = s.centre.map(c => Math.min(0, Math.max(100 - 100 * z, 50 - z * c)));
+    this.cam.style.transform = `translate(${x}%, ${y}%) scale(${z})`;
+    this.cursor.style.scale = 1 / z;
+  }
+
+  paint(n) {
+    const f = full.getContext('2d');
+    if (owner !== this.name || drawn > n + 1) { owner = this.name; drawn = 0; }
+    for (; drawn <= n; drawn++) f.drawImage(this.steps[drawn].img, 0, 0);
+    const w = Math.min(2360, Math.round(this.stage.clientWidth * devicePixelRatio * 2.4));
+    if (this.canvas.width !== w) { this.canvas.width = w; this.canvas.height = Math.round(w * 1520 / 2360); }
+    const c = this.canvas.getContext('2d');
+    c.imageSmoothingQuality = 'high';
+    c.drawImage(full, 0, 0, this.canvas.width, this.canvas.height);
+  }
+}
+
+const films = new Map([...document.querySelectorAll('[data-film]')].map(f => [f, new Film(f)]));
+const near = new IntersectionObserver(l => l.forEach(e => films.get(e.target).near(e.isIntersecting)), { rootMargin: '1000px' });
+const seen = new IntersectionObserver(l => l.forEach(e => { const f = films.get(e.target); f.visible = e.isIntersecting; f.update(); }), { threshold: .5 });
+for (const f of films.keys()) { near.observe(f); seen.observe(f); }
+
+// Sommaire : replié sur petit écran, section lue mise en avant.
+const toc = document.querySelector('nav details'), small = matchMedia('(max-width: 860px)');
+const fold = () => { toc.open = !small.matches; };
+fold();
+small.addEventListener('change', fold);
+toc.querySelector('summary').onclick = e => { if (!small.matches) e.preventDefault(); };
+toc.addEventListener('click', e => { if (small.matches && e.target.closest('a')) toc.open = false; });
+const links = new Map([...toc.querySelectorAll('a')].map(a => [a.hash.slice(1), a]));
+const spy = new IntersectionObserver(l => l.forEach(e => {
+  if (!e.isIntersecting) return;
+  for (const a of links.values()) a.removeAttribute('aria-current');
+  links.get(e.target.id).setAttribute('aria-current', 'true');
+}), { rootMargin: '-20% 0px -75%' });
+for (const s of document.querySelectorAll('section')) spy.observe(s);
+}
+</script>
+</body>
+</html>

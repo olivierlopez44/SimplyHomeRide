@@ -1,6 +1,6 @@
 [package]
 name = "simplyhomeride"
-version = "0.5.1"
+version = "0.5.2"
 edition = "2021"
 license = "MIT"
 description = "Séances de home trainer en ERG, sans décor"
@@ -36,6 +36,12 @@ chrono = "0.4"
 dirs = "5"
 rfd = "0.15"
 nusb = { version = "0.2", features = ["tokio"] }
+
+# Images du manuel : voir src/manuel.rs.
+[dev-dependencies]
+iced_test = "0.14"
+image = { version = "0.25", default-features = false, features = ["png"] }
+png = "0.18"
 
 [build-dependencies]
 winresource = "0.1.34"

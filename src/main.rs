@@ -3,6 +3,7 @@ mod app;
 mod ble;
 mod charts;
 mod diag;
+mod journal;
 mod library;
 #[cfg(windows)]
 mod libusb0;
@@ -20,6 +21,7 @@ use iced::{window, Size, Theme};
 use style::*;
 
 fn main() -> iced::Result {
+    journal::open();
     iced::application(App::new, App::update, App::view)
         .title("SimplyHomeRide")
         .subscription(App::subscription)

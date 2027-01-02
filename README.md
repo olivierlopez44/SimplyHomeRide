@@ -11,7 +11,7 @@
 ![Windows](https://img.shields.io/badge/Windows-informational)
 [![Licence MIT](https://img.shields.io/badge/licence-MIT-informational)](LICENSE)
 
-**[Télécharger](https://github.com/olivierlopez44/SimplyHomeRide/releases/latest)** · [Guide complet](docs/guide.md) · [Développement](docs/developpement.md)
+**[Télécharger](https://github.com/olivierlopez44/SimplyHomeRide/releases/latest)** · [Manuel](docs/guide.md) · [Développement](docs/developpement.md)
 
 <img src="docs/captures/seance.png" alt="Séance en cours : puissance, temps restant, cardio, cadence, moyennes et profil de la séance">
 
@@ -64,6 +64,7 @@ Le home trainer doit être compatible **FTMS**, le protocole standard des modèl
 - **Protection anti-blocage** : la résistance s'allège quand la cadence s'effondre. Les seuils se règlent.
 - **Mode mini** toujours au premier plan, et plein écran lisible de loin.
 - **Trois thèmes** : sombre, clair et noir.
+- **Manuel animé** : « Aide » montre chaque geste sur la vraie interface, même sans Internet.
 
 **Les séances**
 
@@ -115,7 +116,7 @@ cargo run --release
 
 L'organisation du code, les tests et la création de l'installeur sont décrits dans [Développement](docs/developpement.md).
 
-Un bug ou une idée ? [Ouvre une issue](https://github.com/olivierlopez44/SimplyHomeRide/issues). Pour un problème de connexion, précise le modèle du home trainer et ce qu'affiche l'écran « Diagnostic ».
+Un bug ou une idée ? [Ouvre une issue](https://github.com/olivierlopez44/SimplyHomeRide/issues). Pour un problème de connexion, précise le modèle du home trainer et décris ce que montre l'écran « Diagnostic ». Il peut aussi créer un fichier à envoyer ; relis-le avant de le joindre, car une issue est publique.
 
 ## Licence et crédits
 

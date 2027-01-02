@@ -3,6 +3,14 @@
 Affiché dans l'application après chaque mise à jour, et repris dans la Release GitHub.
 La version de `Cargo.toml` vient en premier. Une ligne par nouveauté, sans mise en forme.
 
+## 0.5.2
+
+- Bouton « Aide » sur l'accueil : un manuel animé montre chaque geste sur la vraie interface, même sans Internet.
+- Diagnostic : « Créer un fichier à envoyer » réunit ce qu'il faut pour étudier un souci. Rien n'est envoyé tout seul.
+- Ta FTP est demandée avant la première séance, au lieu de supposer 250 W.
+- Deux home trainers identiques dans la même pièce : SimplyHomeRide ne se relie plus à celui du voisin.
+- Séances de force à 60 tr/min : après un allègement, la résistance revient à la cadence demandée.
+
 ## 0.5.1
 
 - Nouveau logo : une maison dont les barres sont celles d'une séance, avec une roue de vélo devant.

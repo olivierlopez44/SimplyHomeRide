@@ -1,6 +1,6 @@
 # Développement
 
-Pour l'utilisation, voir le [guide](guide.md).
+Pour l'utilisation, voir le [manuel](guide.md).
 
 ## Code
 
@@ -20,6 +20,8 @@ Pour l'utilisation, voir le [guide](guide.md).
 | `src/proto.rs` | trames Bluetooth, sans E/S |
 | `src/diag.rs` | diagnostic Bluetooth, Wi-Fi (mDNS) et ANT+ (clé USB) |
 | `src/store.rs` | dossiers et réglages |
+| `src/journal.rs` | journal des événements et fichier de diagnostic à transmettre |
+| `src/manuel.rs` | images du manuel, produites par des tests |
 | `src/update.rs` | recherche d'une nouvelle version, téléchargement et installation |
 | `seances/` | bibliothèque intégrée au programme (`bibliotheque.json`, un tableau de séances), et la séance de comparaison des capteurs |
 
@@ -33,6 +35,8 @@ cargo test -- --ignored --nocapture ecoute    # écoute réelle de 20 s, liste l
 ```
 
 `SIMPLYHOMERIDE_VITESSE=40 cargo run -- --demo` déroule une séance simulée 40 fois plus vite.
+
+`SIMPLYHOMERIDE_DOSSIER=D:/Temp/essai cargo run` utilise un autre dossier que `Documents\SimplyHomeRide` : pratique pour voir un premier lancement sans toucher à ses réglages.
 
 ## Installeur
 
@@ -48,6 +52,23 @@ Le logo est dessiné dans `assets/icon.svg`, et sans rayons dans `assets/icon-sm
 ## Intégration continue
 
 `.github/workflows/ci.yml` teste et construit l'installeur à chaque push sur `main`. Pousser un tag `v…` crée en plus une Release GitHub.
+
+## Manuel
+
+`docs/manuel/index.html` est le manuel ouvert par le bouton « Aide ». `build.rs` l'embarque avec ses images dans l'exécutable (environ 2,5 Mo). Au clic, l'appli l'écrit dans `%LOCALAPPDATA%\SimplyHomeRide\manuel` et l'ouvre dans le navigateur.
+
+Ses films montrent la vraie interface, dessinée sans fenêtre avec des données inventées (`src/manuel.rs`). À refaire quand l'interface change :
+
+```sh
+cargo test manuel:: -- --ignored              # tous, et les captures accueil et diagnostic du README
+cargo test manuel::erg -- --ignored           # un seul
+```
+
+Pour en ajouter un : un bloc `film!` dans `manuel.rs`, puis `<figure data-film="nom">` dans la page. Un test vérifie que la page et les images vont ensemble. Une information qui change est à corriger dans la page et dans `guide.md`.
+
+## Étudier un souci
+
+Un utilisateur envoie le fichier créé par « Diagnostic », « Créer un fichier à envoyer ». Il contient la version, les capteurs choisis, tout ce qui est à portée (y compris les appareils non reconnus, où peut se cacher un home trainer) et la fin de `journal.txt`.
 
 ## Publier une version
 

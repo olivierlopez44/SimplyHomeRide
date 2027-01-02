@@ -1,6 +1,7 @@
 //! Home trainer relié en Wi-Fi (« Direct Connect »), indépendamment du Bluetooth.
 use crate::ble::{drive, power_range, Device, Event, Link, Pipe, Res, Role, WIFI};
 use crate::diag::{discover, Tnp};
+use crate::journal;
 use crate::proto::{self, Target};
 use std::net::SocketAddr;
 use std::sync::mpsc::Sender;
@@ -37,7 +38,7 @@ async fn serve(want: Option<Device>, ev: &Sender<Event>, target: &watch::Receive
         let _ = ev.send(Event::Control(false));
         let _ = ev.send(Event::Link(Role::Trainer, Link::Searching));
         if let Err(e) = r {
-            eprintln!("Wi-Fi : {e}");
+            journal::error(format!("Home trainer Wi-Fi : {e}"));
         }
         sleep(Duration::from_secs(1)).await;
     }

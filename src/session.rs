@@ -180,6 +180,13 @@ impl Session {
             && self.planned().is_some_and(|w| w > self.ftp * 0.9)
     }
 
+    /// Cadence qui rend la résistance. Un bloc de force à 60 tr/min ne doit pas en demander 65.
+    fn resume(&self) -> f32 {
+        let g = self.guard;
+        let asked = self.workout.locate(self.pos).and_then(|(i, _)| self.workout.steps[i].cadence);
+        asked.map_or(g.resume, |c| g.resume.min((c as f32 - 5.0).max(g.low + 5.0)))
+    }
+
     pub fn tick(&mut self, dt: f32, live: Live) {
         let cad = live.cadence;
         let pedalling = live.power.unwrap_or(0.0) > 10.0 || cad.unwrap_or(0.0) > 20.0;
@@ -212,12 +219,13 @@ impl Session {
         }
 
         // Anti « spirale de la mort » : cadence trop basse, on allège jusqu'à ce qu'elle remonte.
+        let resume = self.resume();
         match cad {
             Some(c) if self.erg && c < self.guard.low => {
                 self.slow += dt;
                 self.fast = 0.0;
             }
-            Some(c) if c >= self.guard.resume => {
+            Some(c) if c >= resume => {
                 self.slow = 0.0;
                 self.fast += dt;
             }
@@ -270,7 +278,8 @@ impl Session {
         let (a, b): (Vec<f32>, Vec<f32>) = self.samples.iter().filter_map(|s| s.live.power.zip(s.live.meter)).unzip();
         Summary {
             secs: p.len() as f32,
-            kj: p.iter().sum::<f32>() / 1000.0,
+            // « + 0.0 » : une somme vide vaut -0, affiché « -0 kcal » avant le départ.
+            kj: p.iter().sum::<f32>() / 1000.0 + 0.0,
             np,
             tss: p.len() as f32 / 36.0 * i * i,
             hr_max: hr.iter().copied().reduce(f32::max),
@@ -428,6 +437,7 @@ mod tests {
     #[test]
     fn attend_puis_demarre() {
         let mut s = s();
+        assert_eq!(format!("{:.0}", s.summary().kj), "0");
         for _ in 0..40 {
             s.tick(0.25, l(0.0, 0.0));
         }
@@ -472,6 +482,25 @@ mod tests {
             s.tick(0.25, l(120.0, 85.0));
         }
         assert_eq!(s.target(), Target::Erg(200));
+    }
+
+    #[test]
+    fn reprise_a_la_cadence_du_bloc() {
+        let ride = |asked: Option<u32>, cadence: f32| {
+            let mut s = s();
+            s.workout.steps[0].cadence = asked;
+            for (c, secs) in [(60.0, 10), (40.0, 6), (cadence, 20)] {
+                for _ in 0..secs * 4 {
+                    s.tick(0.25, l(150.0, c));
+                }
+            }
+            s.target()
+        };
+        assert_eq!(ride(Some(60), 59.0), Target::Erg(200));
+        assert_eq!(ride(Some(60), 52.0), Target::Erg(100));
+        // sans consigne, ou avec une cadence normale : le réglage
+        assert_eq!(ride(None, 59.0), Target::Erg(100));
+        assert_eq!(ride(Some(90), 66.0), Target::Erg(200));
     }
 
     #[test]
